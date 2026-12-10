@@ -1,18 +1,22 @@
 class DynamicWall {
-  constructor({ x, y, dir = 'down', min = null, max = null, steps = null }) {
+  // gridCols/gridRows — размеры поля уровня (для границ движения по умолчанию)
+  constructor({ x, y, dir = 'down', min = null, max = null, steps = null },
+              gridCols = CONFIG.COLS, gridRows = CONFIG.ROWS) {
     this.x = x;
     this.y = y;
     this.dir = dir;
     this.min = min;
     this.max = max;
-    this.steps = steps;         
+    this.steps = steps;
+    this.gridCols = gridCols;
+    this.gridRows = gridRows;
   }
 
   clone() {
     return new DynamicWall({
       x: this.x, y: this.y, dir: this.dir,
       min: this.min, max: this.max, steps: this.steps,
-    });
+    }, this.gridCols, this.gridRows);
   }
 
   toJSON() {
@@ -39,8 +43,8 @@ class DynamicWall {
 
     const lo = this.min ?? 1;
     const hi = this.max ?? (this.dir === 'up' || this.dir === 'down'
-      ? CONFIG.ROWS - 2
-      : CONFIG.COLS - 2);
+      ? this.gridRows - 2
+      : this.gridCols - 2);
 
     const pos = (v.dx !== 0) ? nx : ny;
     if (pos < lo || pos > hi) return;
@@ -53,9 +57,17 @@ class DynamicWall {
   }
 
   render(ctx, C) {
-    //потом убрать
-    ctx.fillStyle = '#7a7a90';
-    ctx.fillRect(this.x * C, this.y * C, C, C);
+    // спрайт пересчитывается в Game._assignDynamicWallSprites (стена двигается)
+    const asset = (typeof ASSETS !== 'undefined') ? ASSETS[this.sprite] : null;
+    const img = (asset && asset.loaded) ? asset.img : null;
+
+    if (img) {
+      ctx.drawImage(img, this.x * C, this.y * C, C, C);
+    } else {
+      //потом убрать
+      ctx.fillStyle = '#7a7a90';
+      ctx.fillRect(this.x * C, this.y * C, C, C);
+    }
 
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.font = `${Math.floor(C * 0.5)}px sans-serif`;

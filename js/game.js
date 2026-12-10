@@ -1,10 +1,13 @@
 class Game {
     constructor(canvas, level) {
         this.canvas = canvas;
+        // размеры поля этого уровня (могут отличаться от глобальных 14x20)
+        this.cols = level.cols;
+        this.rows = level.rows;
 
         const dpr = window.devicePixelRatio || 1;
-        const logicalW = CONFIG.COLS * CONFIG.CELL;
-        const logicalH = CONFIG.ROWS * CONFIG.CELL;
+        const logicalW = this.cols * CONFIG.CELL;
+        const logicalH = this.rows * CONFIG.CELL;
 
         canvas.width = logicalW * dpr;
         canvas.height = logicalH * dpr;
@@ -17,19 +20,46 @@ class Game {
         this.level = level.clone();
         this.cow = this.level.cow.clone();
         this.cow.dir = this.level.startDir;
+        this.cow.color = 'grey'; // основная корова — серая, как в оригинале
+        // изначально корова смотрит вниз, при движении — по направлению шага
+        this.cow.facing = this.cow.dir;
         this.cups = this.level.cups.map(c => ({ ...c }));
         this.walls = this.level.walls.map(w => w.clone());
+        this._assignWallSprites();
         this.arrows = this.level.arrows.map(a => a.clone());
         this.arrowsAllowed = this.level.arrowsAllowed;
 
         // новые сущности
         this.pits = this.level.pits.map(p => p.clone());
+        this.doors = this.level.doors.map(d => d.clone());
+        this._assignDoorSprites();
+        this.keys = this.level.keys.map(k => k.clone());
+        this.slides = this.level.slides.map(s => s.clone());
+        this.hayBales = this.level.hayBales.map(h => h.clone());
+        this.buttons = this.level.buttons.map(b => b.clone());
+        this.autoDoors = this.level.autoDoors.map(d => d.clone());
+        this._assignAutoDoorSprites();
+        this.pistons = this.level.pistons.map(p => p.clone());
         this.dynamicWalls = this.level.dynamicWalls.map(w => w.clone());
         this.negativeCows = this.level.negativeCows.map(n => n.clone());
+        // украшения-блокеры: деревья, кусты, заблокированные клетки
+        this.trees = this.level.trees.map(t => t.clone());
+        this.bushes = this.level.bushes.map(b => b.clone());
+        this.blockTiles = this.level.blockTiles.map(t => t.clone());
+
+        // коровы: основная + дополнительные из данных уровня
+        this.cows = [this.cow];
+        for (const c of this.level.extraCows) {
+            this.cows.push(new Cow({ x: c.x, y: c.y, dir: c.dir || 'right', color: 'brown' }));
+        }
+
+        // ключи, собранные каждой коровой («запомненные» ключи)
+        this._keyCounts = new Map(this.cows.map(c => [c, 0]));
 
         this.collected = new Set();
 
         this.running = false;
+        this.started = false;
         this.won = false;
         this.lost = false;
         this.loseReason = null;
@@ -53,13 +83,47 @@ class Game {
     get arrowsLeft() { return this.arrowsAllowed - this.arrows.length; }
     get cupsTotal() { return this.cups.length; }
     get cupsCollected() { return this.collected.size; }
+    get cowKeys() {
+        let sum = 0;
+        for (const v of this._keyCounts.values()) sum += v;
+        return sum;
+    }
 
     isWall(x, y) { return this.walls.some(w => w.isAt(x, y)); }
     arrowAt(x, y) { return this.arrows.find(a => a.isAt(x, y)) || null; }
 
     dynamicWallAt(x, y) { return this.dynamicWalls.find(w => w.isAt(x, y)) || null; }
-    pitAt(x, y) { return this.pits.find(p => p.isAt(x, y)) || null; }
+    // засыпанная яма не опасна
+    pitAt(x, y) { return this.pits.find(p => p.isAt(x, y) && !p.filled) || null; }
+    keyAt(x, y) { return this.keys.find(k => k.isAt(x, y)) || null; }
+    doorAt(x, y) { return this.doors.find(d => d.isAt(x, y)) || null; }
     negativeCowAt(x, y) { return this.negativeCows.find(n => n.isAt(x, y)) || null; }
+    slideAt(x, y) { return this.slides.find(s => s.isAt(x, y)) || null; }
+    hayBaleAt(x, y) { return this.hayBales.find(h => h.isAt(x, y)) || null; }
+    buttonAt(x, y) { return this.buttons.find(b => b.isAt(x, y)) || null; }
+    autoDoorAt(x, y) { return this.autoDoors.find(d => d.isAt(x, y)) || null; }
+    pistonAt(x, y) { return this.pistons.find(p => p.isAt(x, y)) || null; }
+    otherCowAt(x, y, self) { return this.cows.find(c => c !== self && c.isAt(x, y)) || null; }
+    // дерево/куст/заблокированная клетка на позиции
+    decorAt(x, y) {
+        if (this.trees.some(t => t.isAt(x, y))) return 'tree';
+        if (this.bushes.some(b => b.isAt(x, y))) return 'bush';
+        if (this.blockTiles.some(t => t.isAt(x, y))) return 'block';
+        return null;
+    }
+
+    // непроходимая клетка для коровы/стога: стены, украшения, автодвери,
+    // выдвинутые поршни; горка проверяется отдельно — по направлению движения
+    _isImpassable(x, y) {
+        if (this.isWall(x, y)) return true;
+        if (this.dynamicWallAt(x, y)) return true;
+        if (this.decorAt(x, y)) return true;
+        if (this.autoDoorAt(x, y)) return true;
+        if (this.slideAt(x, y)) return true;
+        const piston = this.pistonAt(x, y);
+        if (piston && piston.activated) return true;
+        return false;
+    }
 
     cupIndexAt(x, y) { return this.cups.findIndex(c => c.x === x && c.y === y); }
     isCupAt(x, y) { return this.cupIndexAt(x, y) !== -1; }
@@ -67,10 +131,16 @@ class Game {
 
     canPlaceArrow(x, y) {
         if (this.running || this.won || this.lost) return false;
-        if (x < 0 || x >= CONFIG.COLS || y < 0 || y >= CONFIG.ROWS) return false;
+        if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) return false;
         if (this.isWall(x, y)) return false;
+        if (this.doorAt(x, y)) return false;
+        if (this.autoDoorAt(x, y)) return false;
+        if (this.slideAt(x, y)) return false;
+        if (this.hayBaleAt(x, y)) return false;
+        if (this.pistonAt(x, y)) return false;
+        if (this.decorAt(x, y)) return false;
         if (this.arrowAt(x, y)) return false;
-        if (this.cow.isAt(x, y)) return false;
+        if (this.cows.some(c => c.isAt(x, y))) return false;
         if (this.isCupAt(x, y)) return false;
         if (this.arrowsLeft <= 0) return false;
         return true;
@@ -105,9 +175,10 @@ class Game {
 
     start() {
         if (this.running || this.won || this.lost) return;
+        this.started = true;
         this.running = true;
-        const vec = DIRECTIONS[this.cow.dir];
-        this.timerId = setInterval(() => this._step(vec), CONFIG.TICK_MS);
+        for (const c of this.cows) c.blocked = false;
+        this.timerId = setInterval(() => this._step(), CONFIG.TICK_MS);
         this._emit();
     }
 
@@ -125,102 +196,303 @@ class Game {
         this._emitLose();
     }
 
-    _step(vec) {
+    _step() {
         if (this.lost || this.won) return;
 
         for (const w of this.dynamicWalls) w.move();
         for (const n of this.negativeCows) n.move();
 
-        // злая корова приехала на клетку коровы - проигрыш
-        if (this.negativeCowAt(this.cow.x, this.cow.y)) { this._lose('negativeCow'); return; }
-
-        const nx = this.cow.x + vec.dx;
-        const ny = this.cow.y + vec.dy;
-
-        if (nx < 0 || nx >= CONFIG.COLS || ny < 0 || ny >= CONFIG.ROWS) { this.stop(); return; }
-        if (this.isWall(nx, ny)) { this.stop(); return; }
-        if (this.dynamicWallAt(nx, ny)) { this.stop(); return; }
-
-        this.cow.x = nx;
-        this.cow.y = ny;
-
-        if (this.pitAt(nx, ny)) { this._lose('pit'); return; }
-        if (this.negativeCowAt(nx, ny)) { this._lose('negativeCow'); return; }
-
-        //сбор кубка
-        const cupIdx = this.cupIndexAt(nx, ny);
-        if (cupIdx !== -1 && !this.isCupCollected(cupIdx)) {
-            this.collected.add(cupIdx);
-            this._emit();
-        }
+        // все коровы ходят одновременно (как в оригинале)
+        for (const cow of this.cows) this._stepCow(cow);
+        if (this.lost || this.won) return;
 
         this.render();
+
+        // когда все коровы упёрлись — ход возвращается игроку
+        if (this.cows.every(c => c.blocked)) this.stop();
 
         if (this.collected.size === this.cups.length) {
             this.won = true;
             this.stop();
             this._emitWin();
+        }
+    }
+
+    _stepCow(cow) {
+        if (this.lost || this.won) return;
+
+        // злая корова доехала до этой коровы - проигрыш
+        if (this.negativeCowAt(cow.x, cow.y)) { this._lose('negativeCow'); return; }
+        // корова в яме (в т.ч. если её туда затолкало поршнем другая ситуация)
+        if (this.pitAt(cow.x, cow.y)) { this._lose('pit'); return; }
+
+        // стрелка под коровой: повернуть; красная стрелка одноразовая
+        const arrow = this.arrowAt(cow.x, cow.y);
+        if (arrow) {
+            cow.dir = arrow.dir;
+            cow.facing = arrow.dir;
+            if (arrow.oneTime) {
+                this.arrows.splice(this.arrows.indexOf(arrow), 1);
+                this._emit();
+            }
+        }
+
+        // горка под коровой ведёт её в свою сторону
+        const slide = this.slideAt(cow.x, cow.y);
+        if (slide) {
+            cow.dir = slide.dir;
+            cow.facing = slide.dir;
+        }
+
+        // кнопка под коровой нажимается
+        const button = this.buttonAt(cow.x, cow.y);
+        if (button) this._pressButton(button);
+        if (this.lost || this.won) return; // поршень мог вытолкнуть корову в яму
+
+        const vec = DIRECTIONS[cow.dir];
+        const nx = cow.x + vec.dx;
+        const ny = cow.y + vec.dy;
+
+        // границы, стены, выдвинутые поршни, автодвери
+        if (nx < 0 || nx >= this.cols || ny < 0 || ny >= this.rows ||
+            this.isWall(nx, ny) || this.dynamicWallAt(nx, ny) ||
+            this.autoDoorAt(nx, ny)) {
+            cow.blocked = true;
             return;
         }
 
-        const arrow = this.arrowAt(this.cow.x, this.cow.y);
-        if (arrow) {
-            this.cow.dir = arrow.dir;
-            const newVec = DIRECTIONS[arrow.dir];
-            clearInterval(this.timerId);
-            this.timerId = setInterval(() => this._step(newVec), CONFIG.TICK_MS);
+        // выдвинутый поршень — как стена
+        const piston = this.pistonAt(nx, ny);
+        if (piston && piston.activated) { cow.blocked = true; return; }
+
+        // горка пропускает только при движении в её сторону
+        const slideAhead = this.slideAt(nx, ny);
+        if (slideAhead && slideAhead.dir !== cow.dir) { cow.blocked = true; return; }
+
+        // дверь: без ключа корова упирается в неё, как в стену;
+        // с ключом дверь открывается, пропадает и ключ тратится
+        const door = this.doorAt(nx, ny);
+        if (door) {
+            if ((this._keyCounts.get(cow) || 0) === 0) { cow.blocked = true; return; }
+            this.doors.splice(this.doors.indexOf(door), 1);
+            this._keyCounts.set(cow, this._keyCounts.get(cow) - 1);
+            this._emit();
+        }
+
+        // стог сена на пути: толкнуть его, если есть куда; иначе упереться
+        const hayBale = this.hayBaleAt(nx, ny);
+        if (hayBale && !this._pushHayBale(hayBale, vec)) { cow.blocked = true; return; }
+        if (this.lost || this.won) return;
+
+        // другая корова на пути: толкнуть её, если за ней свободно
+        const cowAhead = this.otherCowAt(nx, ny, cow);
+        if (cowAhead) {
+            const ax = nx + vec.dx;
+            const ay = ny + vec.dy;
+            if (this._isImpassable(ax, ay) || this.hayBaleAt(ax, ay) ||
+                this.otherCowAt(ax, ay, cowAhead)) {
+                cow.blocked = true;
+                return;
+            }
+            cowAhead.x = ax;
+            cowAhead.y = ay;
+            cowAhead.facing = cow.dir;
+        }
+
+        cow.x = nx;
+        cow.y = ny;
+        // спрайт смотрит туда, куда корова сделала шаг
+        cow.facing = cow.dir;
+        cow.blocked = false;
+
+        if (this.pitAt(nx, ny)) { this._lose('pit'); return; }
+        if (this.negativeCowAt(nx, ny)) { this._lose('negativeCow'); return; }
+
+        // ключ подобран — корова его запомнила
+        const key = this.keyAt(nx, ny);
+        if (key) {
+            this.keys.splice(this.keys.indexOf(key), 1);
+            this._keyCounts.set(cow, (this._keyCounts.get(cow) || 0) + 1);
+            this._emit();
+        }
+
+        //сбор кубка — только основной (серой) коровой, как в оригинале
+        const cupIdx = this.cupIndexAt(nx, ny);
+        if (cow === this.cow && cupIdx !== -1 && !this.isCupCollected(cupIdx)) {
+            this.collected.add(cupIdx);
+            this._emit();
+        }
+    }
+
+    // толкнуть стог сена; стог, закаченный в яму, засыпает её
+    _pushHayBale(hayBale, vec) {
+        const bx = hayBale.x + vec.dx;
+        const by = hayBale.y + vec.dy;
+        if (bx < 0 || bx >= this.cols || by < 0 || by >= this.rows) return false;
+        if (this._isImpassable(bx, by)) return false;
+        if (this.hayBaleAt(bx, by)) return false;
+        if (this.otherCowAt(bx, by, null)) return false;
+
+        const pit = this.pitAt(bx, by);
+        this.hayBales.splice(this.hayBales.indexOf(hayBale), 1);
+        if (pit) {
+            pit.fill();
+        } else {
+            hayBale.x = bx;
+            hayBale.y = by;
+            this.hayBales.push(hayBale);
+        }
+        this._emit();
+        return true;
+    }
+
+    // кнопка нажата: связанные двери открываются навсегда,
+    // поршни переключаются и выталкивают корову со своей клетки
+    _pressButton(button) {
+        let pressed = false;
+        for (const door of [...this.autoDoors]) {
+            if (button.linkedIds.includes(door.id)) {
+                this.autoDoors.splice(this.autoDoors.indexOf(door), 1);
+                pressed = true;
+            }
+        }
+        const toggled = [];
+        for (const piston of this.pistons) {
+            if (button.linkedIds.includes(piston.id)) {
+                piston.toggle();
+                toggled.push(piston);
+                pressed = true;
+            }
+        }
+        if (pressed) this._emit();
+
+        for (const piston of toggled) {
+            const vec = DIRECTIONS[piston.dir];
+            for (const cow of [...this.cows]) {
+                if (!piston.isAt(cow.x, cow.y)) continue;
+                const px = cow.x + vec.dx;
+                const py = cow.y + vec.dy;
+                if (px < 0 || px >= this.cols || py < 0 || py >= this.rows) continue;
+                if (this._isImpassable(px, py) || this.hayBaleAt(px, py) ||
+                    this.otherCowAt(px, py, cow)) continue;
+                cow.x = px;
+                cow.y = py;
+                cow.facing = piston.dir;
+                if (this.pitAt(px, py)) { this._lose('pit'); return; }
+            }
+        }
+    }
+
+    // Спрайт стены по её соседям: забор тянется вдоль горизонтальных
+    // (fenceH) и вертикальных (fenceV) последовательностей; если оба
+    // условия налезают на одну клетку (угол) или у последовательности
+    // нет продолжения вообще (одиночная стена) — ставится колонна
+    static spriteFor(cell, cells) {
+        const has = (x, y) => cells.has(`${x},${y}`);
+        const h = has(cell.x - 1, cell.y) || has(cell.x + 1, cell.y);
+        const v = has(cell.x, cell.y - 1) || has(cell.x, cell.y + 1);
+        if (h && v) return 'pillar';
+        if (h) return 'fenceH';
+        if (v) return 'fenceV';
+        return 'pillar';
+    }
+
+    // статические стены раскладываются один раз при загрузке уровня
+    _assignWallSprites() {
+        this.wallCells = new Set(this.walls.map(w => `${w.x},${w.y}`));
+        for (const w of this.walls) w.sprite = Game.spriteFor(w, this.wallCells);
+    }
+
+    // динамические стены двигаются — их раскладка пересчитывается каждый кадр
+    _assignDynamicWallSprites() {
+        const cells = new Set([
+            ...this.wallCells,
+            ...this.dynamicWalls.map(w => `${w.x},${w.y}`),
+        ]);
+        for (const w of this.dynamicWalls) w.sprite = Game.spriteFor(w, cells);
+    }
+
+    // ориентация двери: явная из данных уровня (h/v), иначе — по соседям-стенам
+    _assignDoorSprites() {
+        const has = (x, y) => this.wallCells.has(`${x},${y}`);
+        for (const d of this.doors) {
+            if (d.orient) { d.sprite = d.orient === 'h' ? 'lockDoorH' : 'lockDoorV'; continue; }
+            const h = has(d.x - 1, d.y) || has(d.x + 1, d.y);
+            d.sprite = h ? 'lockDoorH' : 'lockDoorV';
+        }
+    }
+
+    // ориентация автодвери: явная из данных уровня, иначе по соседям-стенам
+    _assignAutoDoorSprites() {
+        const has = (x, y) => this.wallCells.has(`${x},${y}`);
+        for (const d of this.autoDoors) {
+            if (d.orient) { d.sprite = d.orient === 'h' ? 'autoDoorH' : 'autoDoorV'; continue; }
+            const h = has(d.x - 1, d.y) || has(d.x + 1, d.y);
+            d.sprite = h ? 'autoDoorH' : 'autoDoorV';
         }
     }
 
     render() {
         const ctx = this.ctx;
         const C = CONFIG.CELL;
-        const logicalW = CONFIG.COLS * C;
-        const logicalH = CONFIG.ROWS * C;
 
-        // фон
-        ctx.fillStyle = '#2a2a3a';
-        ctx.fillRect(0, 0, logicalW, logicalH);
+        // шахматный фон: два оттенка зелёного, без сетки
+        for (let y = 0; y < this.rows; y++) {
+            for (let x = 0; x < this.cols; x++) {
+                ctx.fillStyle = (x + y) % 2 === 0 ? '#187618' : '#2ea12e';
+                ctx.fillRect(x * C, y * C, C, C);
+            }
+        }
 
-        // сетка
-        ctx.strokeStyle = '#33334a';
-        ctx.lineWidth = 1;
-        for (let x = 0; x <= CONFIG.COLS; x++) {
-            ctx.beginPath();
-            ctx.moveTo(x * C + 0.5, 0);
-            ctx.lineTo(x * C + 0.5, logicalH);
-            ctx.stroke();
-        }
-        for (let y = 0; y <= CONFIG.ROWS; y++) {
-            ctx.beginPath();
-            ctx.moveTo(0, y * C + 0.5);
-            ctx.lineTo(logicalW, y * C + 0.5);
-            ctx.stroke();
-        }
+        // заблокированные клетки — нижний слой декора
+        for (const t of this.blockTiles) t.render(ctx, C);
 
         // кубки
         for (let i = 0; i < this.cups.length; i++) {
             if (this.collected.has(i)) continue;
             const c = this.cups[i];
-            ctx.beginPath();
-            ctx.arc(c.x * C + C / 2, c.y * C + C / 2, C * 0.35, 0, Math.PI * 2);
-            ctx.fillStyle = '#f2c94c';
-            ctx.fill();
+            const img = (typeof ASSETS !== 'undefined' && ASSETS.goblet && ASSETS.goblet.loaded)
+                ? ASSETS.goblet.img
+                : null;
+            if (img) {
+                ctx.drawImage(img, c.x * C + 2, c.y * C + 2, C - 4, C - 4);
+            } else {
+                ctx.beginPath();
+                ctx.arc(c.x * C + C / 2, c.y * C + C / 2, C * 0.35, 0, Math.PI * 2);
+                ctx.fillStyle = '#f2c94c';
+                ctx.fill();
+            }
         }
 
+        // ключи
+        for (const k of this.keys) k.render(ctx, C);
+
+        // напольные покрытия: кнопки и горки
+        for (const b of this.buttons) b.render(ctx, C);
+        for (const s of this.slides) s.render(ctx, C);
+
         for (const p of this.pits) p.render(ctx, C);
+        this._assignDynamicWallSprites();
         for (const w of this.dynamicWalls) w.render(ctx, C);
         for (const n of this.negativeCows) n.render(ctx, C);
         for (const w of this.walls) w.render(ctx, C);
+        for (const d of this.doors) d.render(ctx, C);
+        for (const d of this.autoDoors) d.render(ctx, C);
+        for (const p of this.pistons) p.render(ctx, C);
+        for (const h of this.hayBales) h.render(ctx, C);
         for (const a of this.arrows) a.render(ctx, C);
+        // деревья и кусты — поверх пола, но под коровами
+        for (const b of this.bushes) b.render(ctx, C);
+        for (const t of this.trees) t.render(ctx, C);
 
-        this.cow.render(ctx, C);
+        for (const c of this.cows) c.render(ctx, C);
 
         console.log('[render]', {
-            cow: { x: this.cow.x, y: this.cow.y, dir: this.cow.dir },
+            cows: this.cows.map(c => ({ x: c.x, y: c.y, dir: c.dir, blocked: !!c.blocked })),
             running: this.running,
             lost: this.lost,
             cups: `${this.collected.size}/${this.cups.length}`,
+            keys: this.cowKeys,
         });
     }
 }

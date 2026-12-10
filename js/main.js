@@ -30,6 +30,7 @@ class UI {
         this.arrowsLeftEl = document.getElementById('arrows-left');
         this.cupsCollectedEl = document.getElementById('cups-collected');
         this.cupsTotalEl = document.getElementById('cups-total');
+        this.keysCountEl = document.getElementById('keys-count');
         this.arrowBtns = Array.from(document.querySelectorAll('.arrow-btn'));
 
         // модалка победы
@@ -144,13 +145,16 @@ class UI {
         this.game.onWin(g => this.showWinModal(g));
         this.game.onLose(g => this.showLoseModal(g));
         this.refresh(this.game);
+        // канвас мог сменить размер под новый уровень — пересчитать масштаб
+        requestAnimationFrame(() => this._updateScale());
     }
 
     refresh(game) {
         this.arrowsLeftEl.textContent = game.arrowsLeft;
         this.cupsCollectedEl.textContent = game.cupsCollected;
         this.cupsTotalEl.textContent = game.cupsTotal;
-        this.btnGo.disabled = game.running || game.won || game.lost;
+        this.keysCountEl.textContent = game.cowKeys;
+        this.btnGo.disabled = game.started || game.running || game.won || game.lost;
 
         for (const b of this.arrowBtns) {
             b.classList.toggle('active', b.dataset.dir === game.selectedDir);
@@ -213,8 +217,8 @@ class UI {
         this.canvas.addEventListener('click', (e) => {
             if (!this.game || this.game.running || this.game.won || this.game.lost) return;
             const rect = this.canvas.getBoundingClientRect();
-            const cellW = rect.width / CONFIG.COLS;
-            const cellH = rect.height / CONFIG.ROWS;
+            const cellW = rect.width / this.game.cols;
+            const cellH = rect.height / this.game.rows;
             const x = Math.floor((e.clientX - rect.left) / cellW);
             const y = Math.floor((e.clientY - rect.top) / cellH);
             this.game.handleCellClick(x, y);
@@ -239,6 +243,13 @@ class UI {
 
         // пересчёт масштаба при ресайзе
         window.addEventListener('resize', () => this._updateScale());
+
+        // перерисовать текущий кадр, когда спрайты догрузятся
+        document.addEventListener('assets-loaded', () => {
+            if (this.game && !this.screenGame.classList.contains('hidden')) {
+                this.game.render();
+            }
+        });
     }
 }
 
