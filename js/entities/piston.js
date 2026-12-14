@@ -18,6 +18,17 @@ class Piston {
   toggle() { this.activated = !this.activated; }
 
   render(ctx, C) {
+    // спрайт поршня из оригинала: задвинут — полупрозрачный, выдвинут — целиком
+    const dirCap = this.dir[0].toUpperCase() + this.dir.slice(1);
+    const asset = (typeof ASSETS !== 'undefined') ? ASSETS['piston' + dirCap] : null;
+    if (asset && asset.loaded) {
+      ctx.save();
+      ctx.globalAlpha = this.activated ? 1 : 0.55;
+      ctx.drawImage(asset.img, this.x * C, this.y * C, C, C);
+      ctx.restore();
+      return;
+    }
+
     const px = this.x * C;
     const py = this.y * C;
 

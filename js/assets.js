@@ -33,6 +33,15 @@ const ASSETS = {
   arrowBlueDown: { img: new Image(), loaded: false, src: 'images/arrow_blue_down.svg' },
   arrowBlueLeft: { img: new Image(), loaded: false, src: 'images/arrow_blue_left.svg' },
   arrowBlueRight: { img: new Image(), loaded: false, src: 'images/arrow_blue_right.svg' },
+  autoDoorH: { img: new Image(), loaded: false, src: 'images/auto_door_h.svg' },
+  autoDoorV: { img: new Image(), loaded: false, src: 'images/auto_door_v.svg' },
+  // открытые створки: в механике дверь исчезает, спрайт — на будущее
+  autoDoorHActivated: { img: new Image(), loaded: false, src: 'images/auto_door_h_activated.svg' },
+  autoDoorVActivated: { img: new Image(), loaded: false, src: 'images/auto_door_v_activated.svg' },
+  pistonUp: { img: new Image(), loaded: false, src: 'images/piston_up.svg' },
+  pistonDown: { img: new Image(), loaded: false, src: 'images/piston_down.svg' },
+  pistonLeft: { img: new Image(), loaded: false, src: 'images/piston_left.svg' },
+  pistonRight: { img: new Image(), loaded: false, src: 'images/piston_right.svg' },
 };
 
 (function loadAssets() {

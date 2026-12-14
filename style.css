@@ -1,37 +1,131 @@
+/* Стиль по образцу оригинального game.css: поле 80% / панель 20%,
+   палитра #006400 / #006480 / #5faa00 / lightgreen / #FFFF55 / red */
+
+@font-face {
+    font-family: CowFont;
+    src: url('cow.ttf');
+}
+
 * {
     box-sizing: border-box;
 }
 
 body {
     margin: 0;
-    font-family: system-ui, sans-serif;
-    background: #000;
-    color: #eee;
-    min-height: 100vh;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    /* интерфейс — читаемый Arial; объёмный CowFont оставлен только
+       для крупного заголовка заставки (см. #screen-splash) */
+    font-family: Arial, sans-serif;
+    color: #222;
+}
+
+/* ===== Кнопки в стиле оригинала ===== */
+button {
+    cursor: pointer;
+    padding: 0.3em;
+    margin: 1ex;
+    font-size: calc(0.1em + 0.1ex + 2vmin);
+    font-weight: bolder;
+    font-family: inherit;
+    color: gray;
+    text-shadow: 1px 1px white, -1px -1px black;
+    background: lightgreen;
 }
 
 /* ===== Экраны ===== */
 .screen {
-    min-height: 100vh;
     width: 100%;
+    height: 100vh;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 20px;
-    gap: 24px;
-    background: #000;
-}
-
-#screen-game {
-    min-height: 0;
-    height: 100vh;
-    padding: 0;
-    overflow: hidden;
+    padding: 12px;
+    background: repeating-linear-gradient(60deg,
+            rgba(0, 190, 0, 0.8) 50px,
+            rgba(0, 190, 0, 1.0) 150px,
+            rgba(0, 190, 0, 0.8) 200px);
 }
 
 .screen.hidden {
     display: none;
+}
+
+/* белая карточка модалки оригинала (radius 30px) */
+.game-modal-card {
+    position: relative;
+    background: #ffffff;
+    border-radius: 30px;
+    padding: 2vh 2vw;
+    width: min(560px, 94vw);
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.6vh;
+    overflow-y: auto;
+}
+
+.game-modal-title {
+    margin: 0;
+    font-size: clamp(18px, 3vh, 30px);
+    color: #222;
+    text-align: center;
+}
+
+/* декоративный объёмный шрифт — только там, где он крупный и читаемый */
+#screen-splash .game-modal-title {
+    font-family: CowFont, Arial, sans-serif;
+}
+
+.game-modal-img {
+    display: block;
+    max-width: 55%;
+    max-height: 30vh;
+    object-fit: contain;
+}
+
+/* кнопки модалок: прозрачные с цветной рамкой (как modal-button оригинала) */
+.design-btn {
+    background: transparent;
+    border-radius: 10px;
+    font-size: clamp(14px, 2vh, 20px);
+    padding: 0.3em 1em;
+    margin: 0.4em;
+    min-width: 7em;
+}
+
+.design-btn-blue {
+    border: 3px solid blue;
+}
+
+.design-btn-green {
+    border: 3px solid green;
+}
+
+.design-btn-red {
+    border: 3px solid red;
+}
+
+.design-btn-gray {
+    border: 3px solid gray;
+}
+
+.design-btn-green-solid {
+    color: white;
+    text-shadow: 1px 1px white, -1px -1px black;
+    background: green;
+    border: 3px solid lightgreen;
+    border-radius: 10px;
+    padding: 0.5em;
+    font-weight: normal;
+    min-width: 7em;
+}
+
+.design-btn:hover {
+    filter: brightness(0.92);
 }
 
 /* ===== Оверлей-заставка с картинкой ===== */
@@ -46,13 +140,13 @@ body {
     transition: opacity 0.4s ease;
 }
 
-.splash-image-overlay.hidden {
-    display: none;
-}
-
 .splash-image-overlay.fade-out {
     opacity: 0;
     pointer-events: none;
+}
+
+.splash-image-overlay.hidden {
+    display: none;
 }
 
 .splash-image {
@@ -61,267 +155,430 @@ body {
     object-fit: contain;
 }
 
-/* заставка */
-.splash-title {
-    font-size: 72px;
-    letter-spacing: 8px;
-    margin: 0;
-    color: #f2c94c;
-    text-align: center;
-}
-
-.btn-large {
-    padding: 18px 32px;
-    font-size: 20px;
-}
-
-/* выбор уровня */
-.screen-title {
-    margin: 0;
-    font-size: 28px;
-    color: #eee;
-}
-
-.levels-block {
-    padding: 16px;
-    background: #111;
-    border-radius: 6px;
-    min-width: 280px;
-}
-
+/* ===== Выбор уровня: две колонны со своей нумерацией и блокировкой ===== */
 .levels-list {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-}
-
-.level-btn {
-    padding: 16px;
-    font-size: 18px;
-    border: none;
-    border-radius: 6px;
-    background: #222;
-    color: #eee;
-    cursor: pointer;
-    transition: background 0.15s;
-}
-
-.level-btn:hover {
-    background: #333;
-}
-
-/* ===== Игровой экран ===== */
-.app-wrap {
-    width: 100%;
-    height: 100%;
     display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 20px;
-    overflow: hidden;
-    background: #000;
-}
-
-.app-scaler {
-    position: relative;
-    flex-shrink: 0;
-}
-
-.app {
-    display: flex;
-    gap: 20px;
+    flex-wrap: wrap;
     align-items: flex-start;
-    transform-origin: top left;
+    justify-content: center;
+    gap: 2vh 2vw;
+    width: 100%;
+    max-width: 100%;
+    overflow-y: auto;
+    scrollbar-color: green darkgreen;
+    scrollbar-width: thin;
 }
 
-canvas {
-    background: #000;
-    border: 2px solid #444;
-    border-radius: 6px;
-    display: block;
-    cursor: pointer;
-}
-
-.panel {
-    width: 260px;
-    flex-shrink: 0;
+.levels-column {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    align-items: center;
+    gap: 1vh;
+    flex: 1 1 200px;
+    max-width: 300px;
+    min-width: 0;
 }
 
-.btn {
-    padding: 12px 16px;
-    font-size: 16px;
-    border: none;
-    border-radius: 6px;
-    background: #222;
-    color: #eee;
+.levels-column-title {
+    margin: 0 0 0.6vh;
+    font-size: clamp(14px, 2.4vh, 22px);
+    color: #006400;
+    text-shadow: 1px 1px white;
+}
+
+.choose-level-link {
     cursor: pointer;
-    transition: background 0.15s;
+    font-size: calc(0.1em + 0.1ex + 2vh);
+    background: lightgreen;
+    color: gray;
+    text-shadow: 1px 1px white, -1px -1px black;
+    font-weight: bolder;
+    font-family: inherit;
+    border: 3px solid green;
+    border-radius: 0.9ex;
+    padding: 0.1em 0.4em;
+    margin: 0.1em 0.2em;
+    min-width: 7em;
+    max-width: 100%;
 }
 
-.btn:hover {
-    background: #333;
+.choose-level-link:hover {
+    border-color: transparent;
+    background: green;
+    color: white;
+    text-shadow: 1px 1px white, -1px -1px lightgreen;
 }
 
-.btn-primary {
-    background: #2e8b57;
-    font-weight: bold;
+/* пройденный уровень — зелёная рамка-отметка */
+.choose-level-link.done {
+    border-color: #5faa00;
 }
 
-.btn-primary:hover {
-    background: #38a868;
+/* закрытый уровень — серый, не нажимается */
+.choose-level-link.locked,
+.choose-level-link.locked:hover {
+    background: #cccccc;
+    border-color: #808080;
+    color: #666;
+    text-shadow: 1px 1px white;
+    cursor: default;
 }
 
-.btn:disabled {
-    background: #111;
-    color: #555;
+/* ===== Игровой экран: поле 80% + панель 20% ===== */
+#screen-game {
+    padding: 0;
+    overflow: hidden;
+}
+
+#game-container {
+    display: flex;
+    position: absolute;
+    left: 0;
+    top: 0;
+    /* шахматное поле рисует канвас; фон контейнера — однотонный,
+       иначе узор PlayingField.svg дублируется вокруг поля */
+    background: #006400;
+    width: 80%;
+    height: 100%;
+    overflow: hidden;
+}
+
+#field-frame {
+    position: relative;
+    margin: auto;
+    line-height: 0;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.45);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+#game-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+}
+
+#ui-container {
+    display: flex;
+    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: center;
+    position: absolute;
+    right: 0;
+    top: 0;
+    background: #006480;
+    width: 20%;
+    height: 100%;
+    overflow-y: auto;
+}
+
+#ui-button-wrapper {
+    width: 100%;
+    min-height: 30%;
+    user-select: none;
+    -webkit-user-select: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+/* «Пошла!» — светло-зелёная со скруглением справа и тенью */
+#btn-go {
+    background: lightgreen;
+    display: block;
+    margin: 0.8ex 0 0 1em;
+    width: 90%;
+    border-radius: 0 2vh 2vh 0;
+    border: 3px outset transparent;
+    box-shadow: 20px 20px 36px rgba(0, 0, 0, 0.2);
+}
+
+/* «Переиграть» — жёлтая */
+#btn-restart {
+    background: #FFFF55;
+    display: block;
+    margin: 1.2ex 0 0 1em;
+    width: 90%;
+    border-radius: 2vh 0 2vh 0;
+    border: 3px outset transparent;
+}
+
+/* «Выбрать уровень» — серая */
+#btn-levels {
+    background: lightgray;
+    display: block;
+    margin: 1.2ex 0 0 1em;
+    width: 90%;
+    border-radius: 2vh;
+    border: 3px outset transparent;
+}
+
+#btn-go:hover,
+#btn-restart:hover,
+#btn-levels:hover {
+    border: 3px white outset;
+    color: black;
+}
+
+#btn-go:disabled {
+    filter: grayscale(1);
+    opacity: 0.55;
     cursor: not-allowed;
 }
 
-.arrows-block {
-    margin-top: 10px;
-    padding: 12px;
-    background: #111;
-    border-radius: 6px;
+#btn-go:disabled:hover {
+    border: 3px outset transparent;
+    color: gray;
 }
 
-.arrows-block h3 {
-    margin: 0 0 8px;
-    font-size: 15px;
+/* счётчики: кубки, ключи, стрелки, номер уровня */
+#ui-info-wrapper {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4ex;
+    margin-top: 1ex;
 }
 
-.arrows-counter {
-    margin-bottom: 10px;
-    font-size: 14px;
-    color: #b0b0c0;
+.info-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    width: 88%;
+    padding: 0.2em 0.6em;
+    background: rgba(0, 0, 0, 0.28);
+    border-radius: 2vh;
+    color: white;
+    font-size: calc(0.1em + 0.1ex + 1.6vmin);
+    text-shadow: 1px 1px rgba(0, 0, 0, 0.6);
 }
 
-.arrows-picker {
+.info-chip b {
+    color: #FFFF55;
+}
+
+.info-icon {
+    height: calc(0.4em + 0.4ex + 2.4vmin);
+    width: auto;
+    object-fit: contain;
+}
+
+/* инвентарь стрелок: зелёная таблица с чёрными границами (#ui-table) */
+#ui-table-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    width: 100%;
+    min-height: 30%;
+    margin-top: 1ex;
+}
+
+#ui-table {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(48px, 78px));
+    gap: 1px;
+    padding: 1px;
+    background: black;
+    border: 1px solid black;
 }
 
 .arrow-btn {
-    padding: 12px;
-    font-size: 22px;
+    position: relative;
+    margin: 0;
+    padding: 0;
     border: none;
-    border-radius: 6px;
-    background: #222;
-    color: #eee;
-    cursor: pointer;
+    background: #5faa00;
+    aspect-ratio: 1;
+    cursor: grab;
+    line-height: 0;
 }
 
 .arrow-btn:hover {
-    background: #333;
+    background: #6fc000;
 }
 
+/* выбранная стрелка — белая рамка внутри клетки */
 .arrow-btn.active {
-    background: #2e8b57;
+    box-shadow: inset 0 0 0 4px white;
+    background: #7dd21a;
+}
+
+.arrow-sprite {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    pointer-events: none;
 }
 
 .hint {
-    font-size: 12px;
-    color: #888;
-    margin: 8px 0 0;
-}
-
-.cups-counter {
-    padding: 10px 12px;
-    background: #111;
-    border-radius: 6px;
-    font-size: 15px;
+    margin: 1.2ex 1em 0;
     text-align: center;
+    color: #dff3df;
+    font-size: calc(0.1em + 0.1ex + 1.5vmin);
 }
 
-.cups-counter span {
-    font-weight: bold;
-    color: #f2c94c;
-}
-
-/* модалка */
-.modal {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.85);
+/* нижняя красная кнопка «Начать игру заново» */
+#low-background-wrapper {
+    width: 100%;
+    min-height: 12%;
     display: flex;
     align-items: center;
     justify-content: center;
+    margin-top: auto;
+}
+
+#btn-restart-all {
+    color: white;
+    text-shadow: 1px 1px rgba(0, 0, 0, 0.55), -1px -1px rgba(0, 0, 0, 0.55);
+    background: red;
+    margin: 1em;
+    max-width: 80%;
+    padding: 0.5em;
+    font-weight: normal;
+    font-size: calc(0.2em + 0.2ex + 1vmin);
+    border: 3px outset transparent;
+    border-radius: 1.5vh;
+}
+
+#btn-restart-all:hover {
+    border: 3px white outset;
+    color: black;
+}
+
+/* ===== Модалки победы/проигрыша ===== */
+.game-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
     z-index: 100;
-    padding: 20px;
+    background: rgba(0, 77, 0, 0.45);
 }
 
-.modal.hidden {
+.game-modal.hidden {
     display: none;
-}
-
-.modal-content {
-    background: #111;
-    border: 2px solid #333;
-    border-radius: 8px;
-    padding: 24px;
-    min-width: 280px;
-    max-width: 420px;
-    width: 100%;
-    text-align: center;
-}
-
-.modal-content h2 {
-    margin: 0 0 10px;
-    font-size: 20px;
-    color: #f2c94c;
-}
-
-.modal-content p {
-    margin: 0 0 20px;
-    color: #b0b0c0;
 }
 
 .modal-actions {
     display: flex;
-    gap: 10px;
+    gap: 0.6em;
     justify-content: center;
     flex-wrap: wrap;
 }
 
-.modal-actions .btn {
-    min-width: 100px;
+#win-text,
+#lose-text {
+    margin: 0;
+    text-align: center;
+    font-size: clamp(13px, 1.9vh, 18px);
+    color: #333;
+    padding: 0 1em;
 }
 
-@media (max-width: 560px) {
-    .splash-title {
-        font-size: 42px;
-        letter-spacing: 4px;
-    }
-
-    .btn-large {
-        padding: 14px 20px;
-        font-size: 17px;
-        width: 100%;
-        max-width: 320px;
-    }
-
-    .screen-title {
-        font-size: 22px;
-    }
-
-    .levels-block {
-        min-width: 0;
-        width: 100%;
-        max-width: 360px;
-    }
-
-    .levels-list {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .modal-actions {
+/* ===== Узкие экраны: панель уходит под поле ===== */
+@media (max-width: 760px) {
+    #screen-game {
         flex-direction: column;
+        justify-content: flex-start;
     }
 
-    .modal-actions .btn {
+    /* в колонну контейнеры идут потоком, а не абсолютом */
+    #game-container {
+        position: relative;
+        left: auto;
+        top: auto;
         width: 100%;
+        height: 56%;
+        flex-shrink: 0;
+    }
+
+    #ui-container {
+        position: relative;
+        right: auto;
+        top: auto;
+        width: 100%;
+        height: 44%;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        justify-content: center;
+        gap: 0 6px;
+        padding-top: 4px;
+    }
+
+    #ui-button-wrapper {
+        width: auto;
+        min-height: 0;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 2px;
+    }
+
+    #btn-go,
+    #btn-restart,
+    #btn-levels {
+        width: auto;
+        margin: 2px 4px;
+        padding: 0.25em 0.6em;
+    }
+
+    #ui-info-wrapper {
+        width: auto;
+        max-width: 100%;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        margin-top: 0;
+    }
+
+    .info-chip {
+        width: auto;
+        white-space: nowrap;
+        font-size: clamp(11px, 2.6vw, 14px);
+    }
+
+    #ui-table-wrapper {
+        width: auto;
+        min-height: 0;
+        margin-top: 2px;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+    }
+
+    #ui-table {
+        grid-template-columns: repeat(4, minmax(44px, 56px));
+    }
+
+    .hint {
+        max-width: 30vw;
+        margin: 0;
+        font-size: clamp(10px, 2.4vw, 12px);
+    }
+
+    #low-background-wrapper {
+        width: auto;
+        min-height: 0;
+        margin-top: 0;
+    }
+
+    #btn-restart-all {
+        margin: 4px;
+        padding: 0.3em 0.6em;
+    }
+
+    .choose-level-link {
+        margin: 0.1em 0.4em;
     }
 }

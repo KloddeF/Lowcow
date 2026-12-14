@@ -1,3 +1,8 @@
+// Колонны экрана выбора: уровни 1-6 — «Новые уровни», 7-16 — «Старые и добрые».
+// Нумерация и прохождение в каждой колонне независимые.
+const NEW_LEVELS_COUNT = 6;
+const PROGRESS_KEY = 'cow_progress';
+
 class UI {
     constructor(canvas, levels) {
         this.canvas = canvas;
@@ -10,10 +15,15 @@ class UI {
         this.screenLevels = document.getElementById('screen-levels');
         this.screenGame = document.getElementById('screen-game');
 
-        // обёртки для масштабирования
-        this.appWrap = document.querySelector('.app-wrap');
-        this.appScaler = document.getElementById('game-scaler');
-        this.app = document.getElementById('game-app');
+        // игровая раскладка: поле 80% + панель 20%, как в оригинале
+        this.gameContainer = document.getElementById('game-container');
+        this.fieldFrame = document.getElementById('field-frame');
+
+        // красная кнопка «Начать игру заново» — в самое начало
+        this.btnRestartAll = document.getElementById('btn-restart-all');
+        this.levelNumEl = document.getElementById('level-num');
+        this.winImg = document.getElementById('win-img');
+        this.loseImg = document.getElementById('lose-img');
 
         // заставка
         this.btnStartGame = document.getElementById('btn-start-game');
@@ -50,34 +60,35 @@ class UI {
         this._buildLevelsList();
         this._bind();
 
+        // ссылка на UI для отладки в консоли
+        window.ui = this;
+
         this.showSplash();
         this._startSplashTimer();
 
-        // первичный расчёт масштаба (может быть 0, если экран скрыт — это ок)
-        requestAnimationFrame(() => this._updateScale());
+        // первичный расчёт размера поля (может быть 0, если экран скрыт — это ок)
+        requestAnimationFrame(() => this._layoutField());
     }
 
-    // ─────────── масштабирование композиции ───────────
-    _updateScale() {
-        if (!this.app || !this.appWrap || !this.appScaler) return;
+    // ─────────── размер рамки поля под контейнер ───────────
+    _layoutField() {
+        if (!this.game || !this.gameContainer || !this.fieldFrame) return;
 
-        const compW = this.app.scrollWidth;
-        const compH = this.app.scrollHeight;
+        const box = this.gameContainer.getBoundingClientRect();
+        const availW = Math.max(0, box.width - 16);
+        const availH = Math.max(0, box.height - 16);
+        if (availW <= 0 || availH <= 0) return;
 
-        if (compW === 0 || compH === 0) return;
+        const ratio = this.game.cols / this.game.rows;
+        let w = availW;
+        let h = w / ratio;
+        if (h > availH) {
+            h = availH;
+            w = h * ratio;
+        }
 
-        const wrapW = this.appWrap.clientWidth - 40;
-        const wrapH = this.appWrap.clientHeight - 40;
-
-        if (wrapW <= 0 || wrapH <= 0) return;
-
-        const scale = Math.min(1, wrapW / compW, wrapH / compH);
-
-        this.app.style.transform = `scale(${scale})`;
-        this.app.style.transformOrigin = 'top left';
-
-        this.appScaler.style.width = (compW * scale) + 'px';
-        this.appScaler.style.height = (compH * scale) + 'px';
+        this.fieldFrame.style.width = w + 'px';
+        this.fieldFrame.style.height = h + 'px';
     }
 
     // ─────────── экраны ───────────
@@ -109,6 +120,7 @@ class UI {
         if (this.game) this.game.stop();
         this.hideWinModal();
         this.hideLoseModal();
+        this._buildLevelsList();
         this._hideAllScreens();
         this.screenLevels.classList.remove('hidden');
     }
@@ -117,24 +129,88 @@ class UI {
         this._hideAllScreens();
         this.screenGame.classList.remove('hidden');
         this.loadLevel(idx);
-        requestAnimationFrame(() => this._updateScale());
+        requestAnimationFrame(() => this._layoutField());
     }
 
-    // ─────────── список уровней ───────────
+    // ─────────── список уровней: две независимые колонны ───────────
+    _getProgress() {
+        try {
+            const ids = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+            return Array.isArray(ids) ? ids : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    _markDone(id) {
+        const ids = this._getProgress();
+        if (!ids.includes(id)) {
+            ids.push(id);
+            localStorage.setItem(PROGRESS_KEY, JSON.stringify(ids));
+        }
+    }
+
+    // уровень открыт, если пройдены все предыдущие в его колонне
+    _isUnlocked(idx) {
+        const inFirst = idx < NEW_LEVELS_COUNT;
+        const colStart = inFirst ? 0 : NEW_LEVELS_COUNT;
+        const colEnd = inFirst ? NEW_LEVELS_COUNT : this.levels.length;
+        const done = this._getProgress();
+        for (let k = colStart; k < idx; k++) {
+            if (!done.includes(k + 1)) return false;
+        }
+        return true;
+    }
+
     _buildLevelsList() {
         this.levelsListEl.innerHTML = '';
-        this.levels.forEach((lvl, i) => {
-            const btn = document.createElement('button');
-            btn.className = 'level-btn';
-            btn.textContent = i + 1;
-            btn.title = lvl.name;
-            btn.addEventListener('click', () => this.showGame(i));
-            this.levelsListEl.appendChild(btn);
-        });
+        const groups = [
+            { title: 'Новые уровни', start: 0, end: NEW_LEVELS_COUNT },
+            { title: 'Старые и добрые', start: NEW_LEVELS_COUNT, end: this.levels.length },
+        ];
+        const done = this._getProgress();
+
+        for (const g of groups) {
+            const col = document.createElement('div');
+            col.className = 'levels-column';
+
+            const h = document.createElement('h3');
+            h.className = 'levels-column-title';
+            h.textContent = g.title;
+            col.appendChild(h);
+
+            for (let i = g.start; i < g.end; i++) {
+                const lvl = this.levels[i];
+                const numInCol = i - g.start + 1;
+                const unlocked = this._isUnlocked(i);
+                const isDone = done.includes(i + 1);
+
+                const btn = document.createElement('button');
+                btn.className = 'choose-level-link'
+                    + (unlocked ? '' : ' locked')
+                    + (isDone ? ' done' : '');
+                const short = lvl.name.replace(/^Уровень\s*\d*\s*-\s*/, '');
+                btn.textContent = (isDone ? '\u2714 ' : unlocked ? '' : '\u{1F512} ')
+                    + `${numInCol}. ${short}`;
+                btn.title = unlocked ? lvl.name : 'Сначала пройдите предыдущие уровни колонны';
+                if (unlocked) {
+                    btn.addEventListener('click', () => this.showGame(i));
+                } else {
+                    btn.disabled = true;
+                }
+                col.appendChild(btn);
+            }
+            this.levelsListEl.appendChild(col);
+        }
     }
 
     // ─────────── игра ───────────
     loadLevel(idx) {
+        // защита от открытия закрытого уровня (например, через «Перейти»)
+        if (!this._isUnlocked(idx)) {
+            this.showLevels();
+            return;
+        }
         if (this.game) this.game.stop();
         this.hideWinModal();
         this.hideLoseModal();
@@ -144,9 +220,10 @@ class UI {
         this.game.onChange(g => this.refresh(g));
         this.game.onWin(g => this.showWinModal(g));
         this.game.onLose(g => this.showLoseModal(g));
+        this.levelNumEl.textContent = idx + 1;
         this.refresh(this.game);
-        // канвас мог сменить размер под новый уровень — пересчитать масштаб
-        requestAnimationFrame(() => this._updateScale());
+        // канвас сменил размер под новый уровень — пересчитать рамку поля
+        requestAnimationFrame(() => this._layoutField());
     }
 
     refresh(game) {
@@ -163,13 +240,21 @@ class UI {
 
     // ─────────── модалка победы ───────────
     showWinModal(game) {
-        const hasNext = this.levelIndex + 1 < this.levels.length;
+        // уровень пройден — открыть следующий в этой колонне
+        this._markDone(this.levelIndex + 1);
+
+        const atColumnEnd = this.levelIndex === NEW_LEVELS_COUNT - 1
+            || this.levelIndex === this.levels.length - 1;
+        const hasNext = !atColumnEnd;
         const levelName = this.levels[this.levelIndex].name;
 
         this.winTitle.textContent = `Уровень пройден!`;
         this.winText.textContent = hasNext
             ? `${levelName} — все кубки собраны. Хотите перейти к следующему уровню?`
-            : `${levelName} — все кубки собраны. Это последний уровень.`;
+            : (this.levelIndex === this.levels.length - 1
+                ? `${levelName} — все кубки собраны. Это последний уровень.`
+                : `${levelName} — все кубки собраны. Вся колонна пройдена!`);
+        this.winImg.src = 'images/goblet.svg';
 
         this.btnNext.style.display = hasNext ? '' : 'none';
         this.winModal.classList.remove('hidden');
@@ -187,6 +272,9 @@ class UI {
         };
         this.loseTitle.textContent = 'Корова попала в беду!';
         this.loseText.textContent = reasons[game.loseReason] || 'Попробуйте ещё раз.';
+        this.loseImg.src = game.loseReason === 'negativeCow'
+            ? 'images/cow_negative_down.svg'
+            : 'images/pit.svg';
         this.loseModal.classList.remove('hidden');
     }
 
@@ -206,6 +294,8 @@ class UI {
         this.btnGo.addEventListener('click', () => this.game.start());
         this.btnRestart.addEventListener('click', () => this.loadLevel(this.levelIndex));
         this.btnLevels.addEventListener('click', () => this.showLevels());
+        // красная кнопка: начать всё с самого начала
+        this.btnRestartAll.addEventListener('click', () => this.showSplash());
 
         for (const btn of this.arrowBtns) {
             btn.addEventListener('click', () => {
@@ -241,13 +331,14 @@ class UI {
 
         this.btnCancelLose.addEventListener('click', () => this.hideLoseModal());
 
-        // пересчёт масштаба при ресайзе
-        window.addEventListener('resize', () => this._updateScale());
+        // пересчёт размера поля при ресайзе
+        window.addEventListener('resize', () => this._layoutField());
 
         // перерисовать текущий кадр, когда спрайты догрузятся
         document.addEventListener('assets-loaded', () => {
             if (this.game && !this.screenGame.classList.contains('hidden')) {
                 this.game.render();
+                this._layoutField();
             }
         });
     }
