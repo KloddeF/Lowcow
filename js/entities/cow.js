@@ -1,10 +1,11 @@
 class Cow {
-  constructor({ x, y, dir = 'right', facing = 'down', color = 'brown' }) {
+  // facing не задан явно — корова смотрит туда, куда движется
+  constructor({ x, y, dir = 'right', facing = null, color = 'brown' }) {
     this.x = x;
     this.y = y;
     this.dir = dir;
     // куда смотрит спрайт (только отображение, на движение не влияет)
-    this.facing = facing;
+    this.facing = facing ?? dir;
     // цвет: grey — основная (игрок), brown — дополнительные
     this.color = color;
   }

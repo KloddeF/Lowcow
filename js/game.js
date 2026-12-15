@@ -11,8 +11,8 @@ class Game {
 
         canvas.width = logicalW * dpr;
         canvas.height = logicalH * dpr;
-        canvas.style.width = logicalW + 'px';
-        canvas.style.height = logicalH + 'px';
+        // экранный размер канвасом не задаётся — рамка в index.html
+        // масштабирует его под дизайн-раскладку (aspect-ratio)
 
         this.ctx = canvas.getContext('2d');
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -436,10 +436,10 @@ class Game {
         const ctx = this.ctx;
         const C = CONFIG.CELL;
 
-        // шахматный фон: два оттенка зелёного, без сетки
+        // шахматный фон: оттенки из PlayingField.svg оригинала, без сетки
         for (let y = 0; y < this.rows; y++) {
             for (let x = 0; x < this.cols; x++) {
-                ctx.fillStyle = (x + y) % 2 === 0 ? '#187618' : '#2ea12e';
+                ctx.fillStyle = (x + y) % 2 === 0 ? '#19A319' : '#007700';
                 ctx.fillRect(x * C, y * C, C, C);
             }
         }
@@ -486,13 +486,5 @@ class Game {
         for (const t of this.trees) t.render(ctx, C);
 
         for (const c of this.cows) c.render(ctx, C);
-
-        console.log('[render]', {
-            cows: this.cows.map(c => ({ x: c.x, y: c.y, dir: c.dir, blocked: !!c.blocked })),
-            running: this.running,
-            lost: this.lost,
-            cups: `${this.collected.size}/${this.cups.length}`,
-            keys: this.cowKeys,
-        });
     }
 }

@@ -15,82 +15,105 @@
         <img src="images/splash.jpg" alt="Заставка" class="splash-image">
     </div>
 
-    <!-- ЭКРАН 1: Заставка -->
+    <!-- ЭКРАН 1: Заставка (стиль вводной модалки оригинала) -->
     <div id="screen-splash" class="screen">
-        <h3 class="title">Заглушка, придумать картинку</h3>
-        <button id="btn-start-game" class="btn btn-primary btn-large">
-            Хочу гонять корову!
-        </button>
-    </div>
-
-    <!-- ЭКРАН 2: Выбор уровня -->
-    <div id="screen-levels" class="screen hidden">
-        <h2 class="screen-title">Выбор уровня</h2>
-        <div class="levels-block">
-            <div id="levels-list" class="levels-list"></div>
+        <div class="game-modal-card">
+            <h1 class="game-modal-title">Коровий марафон</h1>
+            <img src="images/cow_down.svg" alt="Корова" class="game-modal-img">
+            <button id="btn-start-game" class="design-btn design-btn-blue">
+                Хочу гонять корову!
+            </button>
         </div>
-        <button id="btn-levels-back" class="btn">Назад</button>
     </div>
 
-    <!-- ЭКРАН 3: Игра -->
+    <!-- ЭКРАН 2: Выбор уровня (стиль модалки completed-levels) -->
+    <div id="screen-levels" class="screen hidden">
+        <div class="game-modal-card">
+            <h1 class="game-modal-title">Выбрать уровень</h1>
+            <div id="levels-list" class="levels-list"></div>
+            <button id="btn-levels-back" class="design-btn design-btn-green-solid">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 3: Игра — поле 80% + панель 20%, как в оригинале -->
     <div id="screen-game" class="screen hidden">
-        <div class="app-wrap">
-            <div class="app-scaler" id="game-scaler">
-                <div class="app" id="game-app">
-                    <canvas id="game-canvas"></canvas>
+        <div id="game-container">
+            <div id="field-frame">
+                <canvas id="game-canvas"></canvas>
+            </div>
+        </div>
 
-                    <aside class="panel">
-                        <button id="btn-go" class="btn btn-primary">Пошла!</button>
-                        <button id="btn-restart" class="btn">Переиграть</button>
-                        <button id="btn-levels" class="btn">Выбрать уровень</button>
+        <div id="ui-container">
+            <div id="ui-button-wrapper">
+                <button id="btn-go" class="btn">&#128004; Пошла!</button>
+                <button id="btn-restart" class="btn">&#128472; Переиграть</button>
+                <button id="btn-levels" class="btn">Выбрать уровень</button>
+            </div>
 
-                        <div class="cups-counter">
-                            Кубки: <span id="cups-collected">0</span> / <span id="cups-total">0</span>
-                        </div>
-
-                        <div class="cups-counter">
-                            Ключи у коровы: <span id="keys-count">0</span>
-                        </div>
-
-                        <div class="arrows-block">
-                            <h3>Стрелки</h3>
-                            <div class="arrows-counter">
-                                Осталось: <span id="arrows-left">0</span>
-                            </div>
-                            <div class="arrows-picker">
-                                <button class="arrow-btn" data-dir="up">↑</button>
-                                <button class="arrow-btn" data-dir="right">→</button>
-                                <button class="arrow-btn" data-dir="down">↓</button>
-                                <button class="arrow-btn" data-dir="left">←</button>
-                            </div>
-                            <p class="hint">Выбери стрелку, затем кликни по клетке</p>
-                        </div>
-                    </aside>
+            <div id="ui-info-wrapper">
+                <div class="info-chip">
+                    <img src="images/goblet.svg" alt="" class="info-icon">
+                    <span>Кубки: <b id="cups-collected">0</b> / <b id="cups-total">0</b></span>
                 </div>
+                <div class="info-chip">
+                    <img src="images/key.svg" alt="" class="info-icon">
+                    <span>Ключи у коровы: <b id="keys-count">0</b></span>
+                </div>
+                <div class="info-chip">
+                    <img src="images/arrow_blue_right.svg" alt="" class="info-icon">
+                    <span>Осталось стрелок: <b id="arrows-left">0</b></span>
+                </div>
+                <div class="info-chip">
+                    <span>Уровень <b id="level-num">1</b></span>
+                </div>
+            </div>
+
+            <div id="ui-table-wrapper">
+                <div id="ui-table">
+                    <button class="arrow-btn" data-dir="up" title="Стрелка вверх">
+                        <span class="arrow-sprite" style="background-image:url('images/arrow_blue_up.svg')"></span>
+                    </button>
+                    <button class="arrow-btn" data-dir="right" title="Стрелка вправо">
+                        <span class="arrow-sprite" style="background-image:url('images/arrow_blue_right.svg')"></span>
+                    </button>
+                    <button class="arrow-btn" data-dir="down" title="Стрелка вниз">
+                        <span class="arrow-sprite" style="background-image:url('images/arrow_blue_down.svg')"></span>
+                    </button>
+                    <button class="arrow-btn" data-dir="left" title="Стрелка влево">
+                        <span class="arrow-sprite" style="background-image:url('images/arrow_blue_left.svg')"></span>
+                    </button>
+                </div>
+                <p class="hint">Выбери стрелку, затем кликни по клетке</p>
+            </div>
+
+            <div id="low-background-wrapper">
+                <button id="btn-restart-all" class="btn">&#128721; Начать игру заново</button>
             </div>
         </div>
     </div>
 
-    <!-- Модалка победы -->
-    <div id="win-modal" class="modal hidden">
-        <div class="modal-content">
-            <h2 id="win-title">Уровень пройден!</h2>
+    <!-- Модалка победы (стиль end-level-modal) -->
+    <div id="win-modal" class="game-modal hidden">
+        <div class="game-modal-card">
+            <h2 id="win-title" class="game-modal-title">Уровень пройден!</h2>
+            <img id="win-img" src="images/goblet.svg" alt="Кубок" class="game-modal-img">
             <p id="win-text">Хотите перейти к следующему уровню?</p>
             <div class="modal-actions">
-                <button id="btn-next-level" class="btn btn-primary">Перейти</button>
-                <button id="btn-cancel-win" class="btn">Отмена</button>
+                <button id="btn-next-level" class="design-btn design-btn-green">Перейти</button>
+                <button id="btn-cancel-win" class="design-btn design-btn-gray">Отмена</button>
             </div>
         </div>
     </div>
 
     <!-- Модалка проигрыша -->
-    <div id="lose-modal" class="modal hidden">
-        <div class="modal-content">
-            <h2 id="lose-title">Корова попала в беду!</h2>
+    <div id="lose-modal" class="game-modal hidden">
+        <div class="game-modal-card">
+            <h2 id="lose-title" class="game-modal-title">Корова попала в беду!</h2>
+            <img id="lose-img" src="images/pit.svg" alt="" class="game-modal-img">
             <p id="lose-text">Попробуйте ещё раз.</p>
             <div class="modal-actions">
-                <button id="btn-restart-lose" class="btn btn-primary">Переиграть</button>
-                <button id="btn-cancel-lose" class="btn">Отмена</button>
+                <button id="btn-restart-lose" class="design-btn design-btn-red">Переиграть</button>
+                <button id="btn-cancel-lose" class="design-btn design-btn-gray">Отмена</button>
             </div>
         </div>
     </div>
