@@ -261,7 +261,7 @@ button {
 
 #ui-container {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     flex-direction: column;
     align-items: center;
     position: absolute;
@@ -271,6 +271,7 @@ button {
     width: 20%;
     height: 100%;
     overflow-y: auto;
+    overflow-x: hidden;
 }
 
 #ui-button-wrapper {
@@ -339,8 +340,8 @@ button {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.4ex;
-    margin-top: 1ex;
+    gap: clamp(1px, 0.4vh, 4px);
+    margin-top: clamp(2px, 1vh, 10px);
 }
 
 .info-chip {
@@ -360,6 +361,29 @@ button {
     color: #FFFF55;
 }
 
+.info-chip.hidden {
+    display: none;
+}
+
+#rating-timer-chip {
+    justify-content: center;
+}
+
+#rating-timer {
+    color: #FFFF55;
+    font-variant-numeric: tabular-nums;
+}
+
+#level-name-chip {
+    justify-content: center;
+}
+
+#level-name {
+    text-align: center;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
 .info-icon {
     height: calc(0.4em + 0.4ex + 2.4vmin);
     width: auto;
@@ -374,12 +398,15 @@ button {
     position: relative;
     width: 100%;
     min-height: 30%;
-    margin-top: 1ex;
+    flex: 0 0 auto;
+    margin-top: clamp(2px, 1vh, 10px);
 }
 
 #ui-table {
     display: grid;
-    grid-template-columns: repeat(2, minmax(48px, 78px));
+    grid-template-columns: repeat(2, 1fr);
+    /* 88% ширины панели, но не больше 161px (как было 2×78px) и не больше 28vh */
+    width: min(88%, 161px, 28vh);
     gap: 1px;
     padding: 1px;
     background: black;
@@ -403,8 +430,31 @@ button {
 
 /* выбранная стрелка — белая рамка внутри клетки */
 .arrow-btn.active {
-    box-shadow: inset 0 0 0 4px white;
+    box-shadow: inset 0 0 0 clamp(1px, 0.4vh, 4px) white;
     background: #7dd21a;
+}
+
+.arrow-btn::after {
+    content: attr(data-left);
+    position: absolute;
+    right: 3px;
+    bottom: 1px;
+    font-size: clamp(9px, 1.6vh, 13px);
+    font-weight: bold;
+    line-height: 1;
+    color: #fff;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000;
+    pointer-events: none;
+}
+
+.arrow-btn.exhausted {
+    filter: grayscale(1);
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .arrow-sprite {
@@ -418,7 +468,7 @@ button {
 }
 
 .hint {
-    margin: 1.2ex 1em 0;
+    margin: clamp(1px, 0.8vh, 10px) 0.6em 0;
     text-align: center;
     color: #dff3df;
     font-size: calc(0.1em + 0.1ex + 1.5vmin);
@@ -484,11 +534,132 @@ button {
     padding: 0 1em;
 }
 
+/* ===== Шапка экрана выбора уровня с кнопками рейтинга/имени ===== */
+.levels-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6em;
+    width: 100%;
+    flex-wrap: wrap;
+}
+
+.levels-header .game-modal-title {
+    flex: 1 1 auto;
+    margin: 0;
+}
+
+.levels-header .design-btn {
+    min-width: 0;
+    margin: 0;
+    padding: 0.3em 0.7em;
+    font-size: clamp(12px, 1.8vh, 16px);
+}
+
+/* ===== Рейтинговая таблица ===== */
+.rating-note {
+    margin: 0;
+    text-align: center;
+    font-size: clamp(12px, 1.7vh, 15px);
+    color: #333;
+    padding: 0 0.5em;
+    line-height: 1.3;
+}
+
+.rating-message {
+    margin: 0;
+    text-align: center;
+    font-size: clamp(12px, 1.8vh, 15px);
+    color: #006400;
+    font-weight: bold;
+    padding: 0 0.5em;
+}
+
+.rating-message.hidden {
+    display: none;
+}
+
+.rating-table-wrap {
+    width: 100%;
+    max-height: 45vh;
+    overflow: auto;
+    scrollbar-color: green darkgreen;
+    scrollbar-width: thin;
+}
+
+#rating-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: clamp(12px, 1.8vh, 16px);
+}
+
+#rating-table th,
+#rating-table td {
+    padding: 0.35em 0.6em;
+    border-bottom: 1px solid rgba(0, 100, 0, 0.25);
+    text-align: left;
+}
+
+#rating-table th {
+    color: #006400;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    background: #ffffff;
+}
+
+#rating-table td:nth-child(1),
+#rating-table th:nth-child(1) {
+    width: 2.2em;
+    text-align: center;
+}
+
+#rating-table td:nth-child(3),
+#rating-table th:nth-child(3) {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.rating-empty {
+    text-align: center !important;
+    color: #777;
+    font-style: italic;
+}
+
+/* ===== Поле ввода имени ===== */
+.name-input {
+    width: 100%;
+    font-size: clamp(14px, 2vh, 18px);
+    padding: 0.45em 0.7em;
+    border: 2px solid #006480;
+    border-radius: 10px;
+    font-family: inherit;
+    outline: none;
+}
+
+.name-input:focus {
+    border-color: #5faa00;
+    box-shadow: 0 0 0 3px rgba(95, 170, 0, 0.25);
+}
+
+/* ===== Заблокированные кнопки в рейтинговом режиме ===== */
+#btn-levels:disabled,
+#btn-restart-all:disabled {
+    filter: grayscale(1);
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 /* ===== Узкие экраны: панель уходит под поле ===== */
 @media (max-width: 760px) {
     #screen-game {
         flex-direction: column;
         justify-content: flex-start;
+    }
+
+    #level-name-chip {
+        white-space: normal;
+        max-width: 100%;
     }
 
     /* в колонну контейнеры идут потоком, а не абсолютом */
@@ -513,6 +684,7 @@ button {
         justify-content: center;
         gap: 0 6px;
         padding-top: 4px;
+        overflow-x: hidden;
     }
 
     #ui-button-wrapper {
@@ -548,21 +720,36 @@ button {
         font-size: clamp(11px, 2.6vw, 14px);
     }
 
+
     #ui-table-wrapper {
         width: auto;
+        max-width: 100%;
+        min-width: 0;
         min-height: 0;
         margin-top: 2px;
         flex-direction: row;
+        flex-wrap: wrap;
+        /* если не хватает места — подсказка уйдёт вниз */
         align-items: center;
-        gap: 8px;
+        justify-content: center;
+        gap: 4px 8px;
+        flex-shrink: 1;
     }
 
     #ui-table {
-        grid-template-columns: repeat(4, minmax(44px, 56px));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        /* колонки теперь сжимаются */
+        width: min(52vw, 224px);
+        /* 4×56px максимум, ниже — пропорционально экрану */
+        max-width: 100%;
+        flex: 0 1 auto;
     }
 
     .hint {
-        max-width: 30vw;
+        flex: 1 1 110px;
+        /* может сжаться, а если места совсем мало — переносится */
+        min-width: 0;
+        max-width: 100%;
         margin: 0;
         font-size: clamp(10px, 2.4vw, 12px);
     }

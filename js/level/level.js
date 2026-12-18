@@ -9,7 +9,7 @@ class Level {
     this.cow = new Cow(data.cow);
     this.cups = data.cups.map(c => ({ ...c }));
     this.startDir = data.startDir || 'right';
-    this.arrowsAllowed = data.arrowsAllowed;
+    this.arrowsAllowed = Level.normalizeArrowsAllowed(data.arrowsAllowed);
     // false — уровень сам задаёт границы (как в оригинале), без рамки
     this.borderWalls = data.borderWalls !== false;
 
@@ -98,5 +98,25 @@ class Level {
     for (const w of extraWalls) push(w.x, w.y);
 
     return walls;
+  }
+
+  static normalizeArrowsAllowed(value) {
+    const dirs = ['up', 'right', 'down', 'left'];
+    const out = { up: 0, right: 0, down: 0, left: 0 };
+
+    if (value && typeof value === 'object') {
+      for (const d of dirs) {
+        const n = Number(value[d]);
+        out[d] = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+      }
+      return out;
+    }
+
+    // Старый числовой формат: число N теперь означает лимит N
+    // на КАЖДОЕ из четырёх направлений.
+    const n = Number(value);
+    const legacy = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    for (const d of dirs) out[d] = legacy;
+    return out;
   }
 }

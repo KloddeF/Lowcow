@@ -27,7 +27,8 @@ class Game {
         this.walls = this.level.walls.map(w => w.clone());
         this._assignWallSprites();
         this.arrows = this.level.arrows.map(a => a.clone());
-        this.arrowsAllowed = this.level.arrowsAllowed;
+        this.placedArrows = [];
+        this.arrowsAllowed = Level.normalizeArrowsAllowed(this.level.arrowsAllowed);
 
         // новые сущности
         this.pits = this.level.pits.map(p => p.clone());
@@ -80,7 +81,24 @@ class Game {
     _emitWin() { for (const fn of this._winListeners) fn(this); }
     _emitLose() { for (const fn of this._loseListeners) fn(this); }
 
-    get arrowsLeft() { return this.arrowsAllowed - this.arrows.length; }
+    _placedArrowsCount(dir) {
+        let n = 0;
+        for (const a of this.placedArrows) {
+            if (a.dir === dir) n++;
+        }
+        return n;
+    }
+
+    arrowsLeftFor(dir) {
+        const allowed = (this.arrowsAllowed && this.arrowsAllowed[dir]) || 0;
+        return Math.max(0, allowed - this._placedArrowsCount(dir));
+    }
+
+    get arrowsLeft() {
+        let sum = 0;
+        for (const dir of Object.keys(DIRECTIONS)) sum += this.arrowsLeftFor(dir);
+        return sum;
+    }
     get cupsTotal() { return this.cups.length; }
     get cupsCollected() { return this.collected.size; }
     get cowKeys() {
@@ -129,7 +147,8 @@ class Game {
     isCupAt(x, y) { return this.cupIndexAt(x, y) !== -1; }
     isCupCollected(i) { return this.collected.has(i); }
 
-    canPlaceArrow(x, y) {
+    canPlaceArrow(x, y, dir = this.selectedDir) {
+        if (!dir || !DIRECTIONS[dir]) return false;
         if (this.running || this.won || this.lost) return false;
         if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) return false;
         if (this.isWall(x, y)) return false;
@@ -142,19 +161,32 @@ class Game {
         if (this.arrowAt(x, y)) return false;
         if (this.cows.some(c => c.isAt(x, y))) return false;
         if (this.isCupAt(x, y)) return false;
-        if (this.arrowsLeft <= 0) return false;
+        if (this.arrowsLeftFor(dir) <= 0) return false;
         return true;
     }
 
     setSelectedDir(dir) {
-        this.selectedDir = (this.selectedDir === dir) ? null : dir;
+        if (this.selectedDir === dir) {
+            this.selectedDir = null;
+        } else {
+            if (!DIRECTIONS[dir] || this.arrowsLeftFor(dir) <= 0) return;
+            this.selectedDir = dir;
+        }
         this._emit();
     }
 
     placeArrow(x, y, dir = this.selectedDir) {
-        if (!dir || !this.canPlaceArrow(x, y)) return false;
+        if (!dir || !this.canPlaceArrow(x, y, dir)) return false;
+
         this.arrows.push(new Arrow({ x, y, dir }));
-        this.render(); this._emit();
+        this.placedArrows.push({ x, y, dir });
+
+        if (this.selectedDir === dir && this.arrowsLeftFor(dir) <= 0) {
+            this.selectedDir = null;
+        }
+
+        this.render();
+        this._emit();
         return true;
     }
 
@@ -163,6 +195,7 @@ class Game {
         const i = this.arrows.findIndex(a => a.isAt(x, y));
         if (i === -1) return false;
         this.arrows.splice(i, 1);
+        this.placedArrows = this.placedArrows.filter(a => a.x !== x || a.y !== y);
         this.render(); this._emit();
         return true;
     }
@@ -231,9 +264,9 @@ class Game {
         if (arrow) {
             cow.dir = arrow.dir;
             cow.facing = arrow.dir;
-            if (arrow.oneTime) {
-                this.arrows.splice(this.arrows.indexOf(arrow), 1);
-                this._emit();
+            if (arrow) {
+                cow.dir = arrow.dir;
+                cow.facing = arrow.dir;
             }
         }
 
@@ -304,6 +337,15 @@ class Game {
         // спрайт смотрит туда, куда корова сделала шаг
         cow.facing = cow.dir;
         cow.blocked = false;
+
+        // Удалить стрелку после того, как корова покинула её клетку
+        if (arrow) {
+            const arrowIndex = this.arrows.indexOf(arrow);
+            if (arrowIndex !== -1) {
+                this.arrows.splice(arrowIndex, 1);
+                this._emit();
+            }
+        }
 
         if (this.pitAt(nx, ny)) { this._lose('pit'); return; }
         if (this.negativeCowAt(nx, ny)) { this._lose('negativeCow'); return; }

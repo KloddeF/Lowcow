@@ -10,7 +10,7 @@ const LEVELS = [
       { x: 6, y: 10 },
       { x: 6, y: 9 },
     ],
-    arrowsAllowed: 3,
+    arrowsAllowed: { up: 1, right: 1, down: 1, left: 0 },
     arrows: [],
     pits: [],
     dynamicWalls: [],
@@ -54,7 +54,7 @@ const LEVELS = [
       { x: 1, y: 9 }, { x: 2, y: 10 }, { x: 3, y: 9 },
       { x: 4, y: 10 }, { x: 5, y: 9 }, { x: 6, y: 10 },
     ],
-    arrowsAllowed: 5,
+    arrowsAllowed: { up: 2, right: 2, down: 0, left: 0 },
     arrows: [{ x: 11, y: 7, dir: 'left' }],
     pits: [],
     dynamicWalls: [],
@@ -81,7 +81,7 @@ const LEVELS = [
       { x: 5, y: 14 }, { x: 6, y: 14 }, { x: 7, y: 14 },
       { x: 5, y: 6 },  { x: 6, y: 6 },  { x: 7, y: 6 },
     ],
-    arrowsAllowed: 3,
+    arrowsAllowed: { up: 2, right: 1, down: 0, left: 0 },
     arrows: [],
     pits: [
       { x: 4, y: 17 },
@@ -113,7 +113,7 @@ const LEVELS = [
       { x: 6, y: 1 }, { x: 6, y: 2 }, { x: 6, y: 3 },
       { x: 6, y: 16 }, { x: 6, y: 17 }, { x: 6, y: 18 },
     ],
-    arrowsAllowed: 3,
+    arrowsAllowed: { up: 1, right: 1, down: 1, left: 0 },
     arrows: [],
     pits: [],
     dynamicWalls: [
@@ -147,7 +147,7 @@ const LEVELS = [
       { x: 4, y: 12 }, { x: 5, y: 12 }, { x: 6, y: 12 },
       { x: 7, y: 12 }, { x: 8, y: 12 }, { x: 9, y: 12 },
     ],
-    arrowsAllowed: 7,
+    arrowsAllowed: { up: 2, right: 3, down: 1, left: 1 },
     arrows: [],
     pits: [
       { x: 2, y: 14 },
@@ -182,7 +182,7 @@ const LEVELS = [
       { x: 7, y: 14 }, { x: 7, y: 15 }, { x: 7, y: 16 },
       { x: 7, y: 17 }, { x: 7, y: 18 },
     ],
-    arrowsAllowed: 4,
+    arrowsAllowed: { up: 1, right: 1, down: 0, left: 0 },
     arrows: [],
     pits: [{ x: 9, y: 13 }],
     doors: [{ x: 7, y: 10 }],
@@ -194,10 +194,10 @@ const LEVELS = [
     pistons: [],
     negativeCows: [],
   },
-  // =========== Уровень 7 (портирован из оригинала, lvl7.json) =========== 
+
   {
     id: 7,
-    name: 'Уровень 7 - Лес и две коровы',
+    name: 'Уровень 2.1 - Лес и две коровы',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -206,7 +206,7 @@ const LEVELS = [
       { x: 16, y: 2 },
     ],
     startDir: 'right',
-    arrowsAllowed: 4,
+    arrowsAllowed: { up: 1, right: 1, down: 0, left: 0 },
     arrows: [],
     walls: [
       { x: 0, y: 0 }, { x: 9, y: 0 }, { x: 19, y: 0 }, { x: 9, y: 4 },
@@ -250,10 +250,10 @@ const LEVELS = [
       { x: 16, y: 12, dir: "up" },
     ],
   },
-  // =========== Уровень 8 (портирован из оригинала, lvl8.json) =========== 
+
   {
     id: 8,
-    name: 'Уровень 8 - Кнопка и ворота',
+    name: 'Уровень 2.2 - Кнопка и ворота',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -262,7 +262,7 @@ const LEVELS = [
       { x: 15, y: 2 },
     ],
     startDir: 'right',
-    arrowsAllowed: 5,
+    arrowsAllowed: { up: 2, right: 1, down: 1, left: 0 },
     arrows: [],
     walls: [
       { x: 0, y: 0 }, { x: 3, y: 0 }, { x: 12, y: 0 }, { x: 19, y: 0 },
@@ -308,13 +308,13 @@ const LEVELS = [
     dynamicWalls: [],
     negativeCows: [],
     cows: [
-      { x: 4, y: 1, dir: "right" },
+      { x: 5, y: 1, dir: "right" },
     ],
   },
-  // =========== Уровень 9 (портирован из оригинала, lvl9.json) =========== 
+
   {
     id: 9,
-    name: 'Уровень 9 - Лабиринт стрелок',
+    name: 'Уровень 2.3 - Лабиринт стрелок',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -323,7 +323,7 @@ const LEVELS = [
       { x: 18, y: 2 },
     ],
     startDir: 'down',
-    arrowsAllowed: 25,
+    arrowsAllowed: { up: 4, right: 8, down: 4, left: 0 },
     arrows: [
       { x: 19, y: 11, dir: "up", oneTime: false },
       { x: 17, y: 11, dir: "right", oneTime: false },
@@ -379,14 +379,14 @@ const LEVELS = [
     dynamicWalls: [],
     negativeCows: [],
     cows: [
-      { x: 19, y: 10, dir: "up" },
+      //{ x: 19, y: 10, dir: "up" },
       { x: 0, y: 13, dir: "up" },
     ],
   },
-  // =========== Уровень 10 (портирован из оригинала, lvl10.json) =========== 
+
   {
     id: 10,
-    name: 'Уровень 10 - Ключ и горки',
+    name: 'Уровень 2.4 - Ключ и горки',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -395,7 +395,7 @@ const LEVELS = [
       { x: 18, y: 6 },
     ],
     startDir: 'up',
-    arrowsAllowed: 11,
+    arrowsAllowed: { up: 2, right: 4, down: 3, left: 1 },
     arrows: [
       { x: 15, y: 7, dir: "up", oneTime: true },
     ],
@@ -453,10 +453,10 @@ const LEVELS = [
     negativeCows: [],
     cows: [],
   },
-  // =========== Уровень 11 (портирован из оригинала, lvl11.json) =========== 
+ 
   {
     id: 11,
-    name: 'Уровень 11 - Стога и горки',
+    name: 'Уровень 2.5 - Стога и горки',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -465,7 +465,7 @@ const LEVELS = [
       { x: 19, y: 12 },
     ],
     startDir: 'down',
-    arrowsAllowed: 10,
+    arrowsAllowed: { up: 1, right: 2, down: 2, left: 0 },
     arrows: [],
     walls: [
       { x: 0, y: 0 }, { x: 6, y: 0 }, { x: 18, y: 0 }, { x: 0, y: 13 },
@@ -491,6 +491,7 @@ const LEVELS = [
       { x: 7, y: 1 }, { x: 8, y: 1 }, { x: 9, y: 1 }, { x: 10, y: 1 },
       { x: 11, y: 1 }, { x: 12, y: 1 }, { x: 13, y: 1 }, { x: 14, y: 1 },
       { x: 15, y: 1 }, { x: 16, y: 1 }, { x: 17, y: 1 },
+      { x: 7, y: 5 }, { x: 9, y: 5 }, { x: 8, y: 11 }
     ],
     bushes: [],
     blockTiles: [],
@@ -502,7 +503,7 @@ const LEVELS = [
       { x: 10, y: 8, dir: "left" },
     ],
     hayBales: [
-      { x: 8, y: 6 }, { x: 7, y: 10 }, { x: 9, y: 10 },
+      { x: 8, y: 6 }, { x: 7, y: 10 },
     ],
     buttons: [],
     autoDoors: [],
@@ -510,15 +511,15 @@ const LEVELS = [
     dynamicWalls: [],
     negativeCows: [],
     cows: [
-      { x: 7, y: 11, dir: "down" },
-      { x: 9, y: 11, dir: "down" },
-      { x: 8, y: 5, dir: "up" },
+      { x: 7, y: 11, dir: "up" },
+      { x: 9, y: 11, dir: "up" },
+      { x: 8, y: 5, dir: "down" },
     ],
   },
-  // =========== Уровень 12 (портирован из оригинала, lvl12.json) =========== 
+ 
   {
     id: 12,
-    name: 'Уровень 12 - Яма и кусты',
+    name: 'Уровень 2.6 - Яма и кусты',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -527,7 +528,7 @@ const LEVELS = [
       { x: 18, y: 11 },
     ],
     startDir: 'right',
-    arrowsAllowed: 12,
+    arrowsAllowed: { up: 1, right: 1, down: 2, left: 2 },
     arrows: [],
     walls: [
       { x: 7, y: 13 }, { x: 19, y: 13 }, { x: 7, y: 11 }, { x: 19, y: 8 },
@@ -580,10 +581,10 @@ const LEVELS = [
       { x: 1, y: 12, dir: "right" },
     ],
   },
-  // =========== Уровень 13 (портирован из оригинала, lvl13.json) =========== 
+ 
   {
     id: 13,
-    name: 'Уровень 13 - Поршневая ферма',
+    name: 'Уровень 2.7 - Поршневая ферма',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -592,7 +593,7 @@ const LEVELS = [
       { x: 0, y: 13 },
     ],
     startDir: 'right',
-    arrowsAllowed: 13,
+    arrowsAllowed: { up: 0, right: 1, down: 2, left: 0 },
     arrows: [
       { x: 19, y: 13, dir: "left", oneTime: false },
     ],
@@ -689,10 +690,10 @@ const LEVELS = [
     negativeCows: [],
     cows: [],
   },
-  // =========== Уровень 14 (портирован из оригинала, lvl14.json) =========== 
+ 
   {
     id: 14,
-    name: 'Уровень 14 - Всё сразу',
+    name: 'Уровень 2.8 - Отдых',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -701,7 +702,7 @@ const LEVELS = [
       { x: 11, y: 1 },
     ],
     startDir: 'down',
-    arrowsAllowed: 16,
+    arrowsAllowed: { up: 2, right: 1, down: 0, left: 2 },
     arrows: [],
     walls: [
       { x: 4, y: 2 }, { x: 6, y: 2 }, { x: 4, y: 4 }, { x: 6, y: 4 },
@@ -715,14 +716,6 @@ const LEVELS = [
       { x: 8, y: 11 }, { x: 8, y: 12 }, { x: 16, y: 3 }, { x: 16, y: 5 },
       { x: 16, y: 6 }, { x: 16, y: 7 }, { x: 16, y: 11 }, { x: 16, y: 12 },
       { x: 4, y: 3 }, { x: 6, y: 3 },
-    ],
-    trees: [
-      { x: 9, y: 2 }, { x: 10, y: 2 }, { x: 9, y: 3 }, { x: 10, y: 3 },
-      { x: 4, y: 7 }, { x: 6, y: 7 }, { x: 4, y: 9 }, { x: 6, y: 8 },
-      { x: 7, y: 9 }, { x: 4, y: 11 }, { x: 2, y: 5 },
-    ],
-    bushes: [],
-    blockTiles: [
       { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 },
       { x: 4, y: 0 }, { x: 5, y: 0 }, { x: 6, y: 0 }, { x: 7, y: 0 },
       { x: 8, y: 0 }, { x: 9, y: 0 }, { x: 10, y: 0 }, { x: 11, y: 0 },
@@ -739,8 +732,15 @@ const LEVELS = [
       { x: 19, y: 5 }, { x: 19, y: 6 }, { x: 19, y: 7 }, { x: 19, y: 8 },
       { x: 19, y: 9 }, { x: 19, y: 10 }, { x: 19, y: 11 }, { x: 18, y: 2 },
       { x: 16, y: 1 }, { x: 16, y: 2 }, { x: 14, y: 4 }, { x: 3, y: 8 },
-      { x: 19, y: 12 },
+      { x: 19, y: 12 }
     ],
+    trees: [
+      { x: 9, y: 2 }, { x: 10, y: 2 }, { x: 9, y: 3 }, { x: 10, y: 3 },
+      { x: 4, y: 7 }, { x: 6, y: 7 }, { x: 4, y: 9 }, { x: 6, y: 8 },
+      { x: 7, y: 9 }, { x: 4, y: 11 }, { x: 2, y: 5 },
+      { x: 1, y: 1 }
+    ],
+    bushes: [],
     pits: [
       { x: 3, y: 5 },
     ],
@@ -758,7 +758,7 @@ const LEVELS = [
       { x: 3, y: 6, dir: "down" },
     ],
     hayBales: [
-      { x: 2, y: 7 },
+      { x: 2, y: 7 }, { x: 1, y: 7 },
     ],
     buttons: [
       { x: 3, y: 2, linked: [1] },
@@ -775,10 +775,10 @@ const LEVELS = [
       { x: 1, y: 11, dir: "up" },
     ],
   },
-  // =========== Уровень 15 (портирован из оригинала, lvl15.json) =========== 
+
   {
     id: 15,
-    name: 'Уровень 15 - Четыре коровы',
+    name: 'Уровень 2.9 - Четыре коровы',
     cols: 20,
     rows: 14,
     borderWalls: false,
@@ -787,7 +787,7 @@ const LEVELS = [
       { x: 18, y: 12 },
     ],
     startDir: 'right',
-    arrowsAllowed: 13,
+    arrowsAllowed: { up: 0, right: 1, down: 2, left: 0 },
     arrows: [
       { x: 7, y: 11, dir: "up", oneTime: true },
       { x: 7, y: 6, dir: "up", oneTime: false },
@@ -843,7 +843,7 @@ const LEVELS = [
   // =========== Уровень 16 (портирован из оригинала, lvl16.json) =========== 
   {
     id: 16,
-    name: 'Уровень 16 - Финальный рывок',
+    name: 'Уровень 2.10 - Финальный рывок',
     cols: 18,
     rows: 14,
     borderWalls: false,
@@ -852,7 +852,7 @@ const LEVELS = [
       { x: 17, y: 6 },
     ],
     startDir: 'right',
-    arrowsAllowed: 14,
+    arrowsAllowed: { up: 10, right: 10, down: 10, left: 10 },
     arrows: [],
     walls: [
       { x: 12, y: 0 }, { x: 12, y: 5 }, { x: 12, y: 7 }, { x: 12, y: 13 },
@@ -864,7 +864,7 @@ const LEVELS = [
     bushes: [],
     blockTiles: [],
     pits: [
-      { x: 8, y: 6 }, { x: 12, y: 6 },
+      //{ x: 8, y: 6 }, { x: 12, y: 6 },
     ],
     doors: [],
     keys: [],

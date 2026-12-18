@@ -3,6 +3,19 @@
 const NEW_LEVELS_COUNT = 6;
 const PROGRESS_KEY = 'cow_progress';
 
+const RATING_KEY = 'cow_rating';
+const RATING_MAX_ROWS = 10;
+
+function formatRatingTime(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const mm = String(m).padStart(2, '0');
+    const ss = String(s).padStart(2, '0');
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
 class UI {
     constructor(canvas, levels) {
         this.canvas = canvas;
@@ -21,7 +34,7 @@ class UI {
 
         // красная кнопка «Начать игру заново» — в самое начало
         this.btnRestartAll = document.getElementById('btn-restart-all');
-        this.levelNumEl = document.getElementById('level-num');
+        this.levelNameEl = document.getElementById('level-name');
         this.winImg = document.getElementById('win-img');
         this.loseImg = document.getElementById('lose-img');
 
@@ -37,7 +50,6 @@ class UI {
         this.btnGo = document.getElementById('btn-go');
         this.btnRestart = document.getElementById('btn-restart');
         this.btnLevels = document.getElementById('btn-levels');
-        this.arrowsLeftEl = document.getElementById('arrows-left');
         this.cupsCollectedEl = document.getElementById('cups-collected');
         this.cupsTotalEl = document.getElementById('cups-total');
         this.keysCountEl = document.getElementById('keys-count');
@@ -57,6 +69,36 @@ class UI {
         this.btnRestartLose = document.getElementById('btn-restart-lose');
         this.btnCancelLose = document.getElementById('btn-cancel-lose');
 
+        // рейтинг
+        this.ratingMode = false;
+        this.ratingName = '';
+        this.ratingElapsed = 0;
+        this.ratingRunning = false;
+        this._ratingLastStart = 0;
+        this._pendingRatingName = '';
+
+        this.ratingTimerChip = document.getElementById('rating-timer-chip');
+        this.ratingTimerEl = document.getElementById('rating-timer');
+        this._timerInterval = null;
+
+        this.btnRating = document.getElementById('btn-rating');
+        this.btnPlayerName = document.getElementById('btn-player-name');
+
+        this.ratingModal = document.getElementById('rating-modal');
+        this.ratingTableBody = document.getElementById('rating-table-body');
+        this.ratingMessage = document.getElementById('rating-message');
+        this.btnRatingClose = document.getElementById('btn-rating-close');
+
+        this.nameModal = document.getElementById('name-modal');
+        this.playerNameInput = document.getElementById('player-name-input');
+        this.btnNameNext = document.getElementById('btn-name-next');
+        this.btnNameCancel = document.getElementById('btn-name-cancel');
+
+        this.resetConfirmModal = document.getElementById('reset-confirm-modal');
+        this.resetConfirmText = document.getElementById('reset-confirm-text');
+        this.btnRatingStart = document.getElementById('btn-rating-start');
+        this.btnResetCancel = document.getElementById('btn-reset-cancel');
+
         this._buildLevelsList();
         this._bind();
 
@@ -68,6 +110,217 @@ class UI {
 
         // первичный расчёт размера поля (может быть 0, если экран скрыт — это ок)
         requestAnimationFrame(() => this._layoutField());
+    }
+
+    restartLevelKeepingArrows() {
+        const arrows = this.game
+            ? this.game.placedArrows.map(a => ({ ...a }))
+            : [];
+
+        this.loadLevel(this.levelIndex);
+
+        for (const arrow of arrows) {
+            this.game.placeArrow(arrow.x, arrow.y, arrow.dir);
+        }
+    }
+
+    // ─────────── рейтинг: таймер ───────────
+    _startRatingTimer() {
+        if (!this.ratingMode || this.ratingRunning) return;
+        this._ratingLastStart = Date.now();
+        this.ratingRunning = true;
+        this._startTimerDisplay();
+    }
+
+    _pauseRatingTimer() {
+        if (!this.ratingRunning) return;
+        this.ratingElapsed += Date.now() - this._ratingLastStart;
+        this.ratingRunning = false;
+    }
+
+    _resumeRatingTimer() {
+        if (!this.ratingMode || this.ratingRunning) return;
+        this._ratingLastStart = Date.now();
+        this.ratingRunning = true;
+    }
+
+    _startTimerDisplay() {
+        if (this.ratingTimerChip) this.ratingTimerChip.classList.remove('hidden');
+        this._updateTimerDisplay();
+        if (this._timerInterval) clearInterval(this._timerInterval);
+        this._timerInterval = setInterval(() => this._updateTimerDisplay(), 250);
+    }
+
+    _stopTimerDisplay() {
+        if (this._timerInterval) {
+            clearInterval(this._timerInterval);
+            this._timerInterval = null;
+        }
+        if (this.ratingTimerChip) this.ratingTimerChip.classList.add('hidden');
+    }
+
+    _updateTimerDisplay() {
+        if (!this.ratingMode || !this.ratingTimerEl) return;
+        this.ratingTimerEl.textContent = formatRatingTime(this._getRatingTime());
+    }
+
+    _getRatingTime() {
+        return this.ratingElapsed + (this.ratingRunning ? Date.now() - this._ratingLastStart : 0);
+    }
+
+    // ─────────── рейтинг: хранилище ───────────
+    _getRating() {
+        try {
+            const data = JSON.parse(localStorage.getItem(RATING_KEY));
+            if (!Array.isArray(data)) return [];
+            return data
+                .filter(e => e && typeof e.name === 'string' && Number.isFinite(e.timeMs))
+                .map(e => ({ name: e.name, timeMs: e.timeMs, date: e.date || 0 }));
+        } catch (e) {
+            return [];
+        }
+    }
+
+    _saveRatingEntry(name, timeMs) {
+        const list = this._getRating();
+        list.push({ name, timeMs, date: Date.now() });
+        list.sort((a, b) => a.timeMs - b.timeMs || a.date - b.date);
+        localStorage.setItem(RATING_KEY, JSON.stringify(list.slice(0, 50)));
+    }
+
+    // ─────────── рейтинг: отображение ───────────
+    showRatingModal(message = '') {
+        if (this.ratingMessage) {
+            if (message) {
+                this.ratingMessage.textContent = message;
+                this.ratingMessage.classList.remove('hidden');
+            } else {
+                this.ratingMessage.textContent = '';
+                this.ratingMessage.classList.add('hidden');
+            }
+        }
+        this._renderRatingTable();
+        this.ratingModal.classList.remove('hidden');
+    }
+
+    hideRatingModal() {
+        this.ratingModal.classList.add('hidden');
+    }
+
+    _renderRatingTable() {
+        const body = this.ratingTableBody;
+        if (!body) return;
+        body.innerHTML = '';
+
+        const list = this._getRating().slice(0, RATING_MAX_ROWS);
+        if (list.length === 0) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 3;
+            td.textContent = 'Пока нет результатов';
+            td.className = 'rating-empty';
+            tr.appendChild(td);
+            body.appendChild(tr);
+            return;
+        }
+
+        list.forEach((entry, i) => {
+            const tr = document.createElement('tr');
+
+            const tdPlace = document.createElement('td');
+            tdPlace.textContent = String(i + 1);
+
+            const tdName = document.createElement('td');
+            tdName.textContent = entry.name;
+
+            const tdTime = document.createElement('td');
+            tdTime.textContent = formatRatingTime(entry.timeMs);
+
+            tr.append(tdPlace, tdName, tdTime);
+            body.appendChild(tr);
+        });
+    }
+
+    // ─────────── рейтинг: ввод имени и старт ───────────
+    openNameModal() {
+        if (this.ratingMode) return;
+        this.playerNameInput.value = '';
+        this.nameModal.classList.remove('hidden');
+        setTimeout(() => this.playerNameInput.focus(), 0);
+    }
+
+    hideNameModal() {
+        this.nameModal.classList.add('hidden');
+    }
+
+    openResetConfirmModal() {
+        const name = this.playerNameInput.value.trim();
+        if (!name) {
+            this.playerNameInput.focus();
+            return;
+        }
+        this._pendingRatingName = name;
+        this.resetConfirmText.textContent =
+            `Все уровни будут сброшены, и вы начнёте прохождение с уровня 1 под именем «${name}». ` +
+            `Рейтинг считается только по новым уровням (левая колонна). Продолжить?`;
+        this.hideNameModal();
+        this.resetConfirmModal.classList.remove('hidden');
+    }
+
+    hideResetConfirmModal() {
+        this.resetConfirmModal.classList.add('hidden');
+    }
+
+    startRatingMode(name) {
+        const trimmed = String(name || '').trim();
+        if (!trimmed) return;
+
+        this.hideResetConfirmModal();
+        this.hideNameModal();
+        this.hideWinModal();
+        this.hideLoseModal();
+        this.hideRatingModal();
+
+        this.ratingMode = true;
+        this.ratingName = trimmed;
+        this.ratingElapsed = 0;
+        this.ratingRunning = false;
+        this._ratingLastStart = 0;
+
+        // сброс прогресса: все уровни снова закрыты
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify([]));
+
+        this._applyRatingModeUi();
+        this.showGame(0);
+        this._startRatingTimer();
+    }
+
+    _applyRatingModeUi() {
+        this.btnLevels.disabled = this.ratingMode;
+        this.btnRestartAll.disabled = this.ratingMode;
+    }
+
+    _finishRating() {
+        this._pauseRatingTimer();
+        const timeMs = this.ratingElapsed;
+        const name = this.ratingName;
+        this._saveRatingEntry(name, timeMs);
+
+        this._stopTimerDisplay();
+
+        this.ratingMode = false;
+        this.ratingName = '';
+        this.ratingElapsed = 0;
+        this.ratingRunning = false;
+        this._ratingLastStart = 0;
+
+        this.hideWinModal();
+        this._applyRatingModeUi();
+        this.showLevels();
+        this.showRatingModal(
+            `Поздравляем, ${name}! Вы прошли все новые уровни за ${formatRatingTime(timeMs)}. ` +
+            `Результат добавлен в таблицу.`
+        );
     }
 
     // ─────────── размер рамки поля под контейнер ───────────
@@ -102,7 +355,11 @@ class UI {
         if (this.game) this.game.stop();
         this.hideWinModal();
         this.hideLoseModal();
+        this._stopTimerDisplay();
         this._hideAllScreens();
+        this.hideRatingModal();
+        this.hideNameModal();
+        this.hideResetConfirmModal();
         this.screenSplash.classList.remove('hidden');
     }
 
@@ -121,7 +378,11 @@ class UI {
         this.hideWinModal();
         this.hideLoseModal();
         this._buildLevelsList();
+        this._stopTimerDisplay();
         this._hideAllScreens();
+        this.hideRatingModal();
+        this.hideNameModal();
+        this.hideResetConfirmModal();
         this.screenLevels.classList.remove('hidden');
     }
 
@@ -220,28 +481,60 @@ class UI {
         this.game.onChange(g => this.refresh(g));
         this.game.onWin(g => this.showWinModal(g));
         this.game.onLose(g => this.showLoseModal(g));
-        this.levelNumEl.textContent = idx + 1;
+        this.levelNameEl.textContent = this.levels[idx].name;
         this.refresh(this.game);
         // канвас сменил размер под новый уровень — пересчитать рамку поля
         requestAnimationFrame(() => this._layoutField());
     }
 
     refresh(game) {
-        this.arrowsLeftEl.textContent = game.arrowsLeft;
         this.cupsCollectedEl.textContent = game.cupsCollected;
         this.cupsTotalEl.textContent = game.cupsTotal;
         this.keysCountEl.textContent = game.cowKeys;
         this.btnGo.disabled = game.started || game.running || game.won || game.lost;
 
         for (const b of this.arrowBtns) {
-            b.classList.toggle('active', b.dataset.dir === game.selectedDir);
+            const dir = b.dataset.dir;
+            const left = game.arrowsLeftFor(dir);
+
+            b.classList.toggle('active', dir === game.selectedDir);
+            b.classList.toggle('exhausted', left <= 0);
+            b.disabled = left <= 0 || game.running || game.won || game.lost;
+            b.dataset.left = left;
         }
+
+        this.btnLevels.disabled = this.ratingMode;
+        this.btnRestartAll.disabled = this.ratingMode;
     }
 
     // ─────────── модалка победы ───────────
     showWinModal(game) {
         // уровень пройден — открыть следующий в этой колонне
         this._markDone(this.levelIndex + 1);
+
+        if (this.ratingMode) {
+            this._pauseRatingTimer();
+            this._updateTimerDisplay();
+
+            if (this.levelIndex >= NEW_LEVELS_COUNT - 1) {
+                this._finishRating();
+                return;
+            }
+
+            const levelName = this.levels[this.levelIndex].name;
+            this.winTitle.textContent = 'Уровень пройден!';
+            this.winText.textContent =
+                `${levelName} — все кубки собраны. Нажмите «Перейти», чтобы продолжить рейтинг.`;
+            this.winImg.src = 'images/goblet.svg';
+
+            this.btnNext.style.display = '';
+            this.btnCancelWin.style.display = 'none';   // скрываем «Отмену»
+            this.winModal.classList.remove('hidden');
+            return;
+        }
+
+        this.btnCancelWin.style.display = ''
+        this.btnCancelWin.disabled = false;
 
         const atColumnEnd = this.levelIndex === NEW_LEVELS_COUNT - 1
             || this.levelIndex === this.levels.length - 1;
@@ -262,6 +555,7 @@ class UI {
 
     hideWinModal() {
         this.winModal.classList.add('hidden');
+        this.btnCancelWin.style.display = '';
     }
 
     // ─────────── модалка проигрыша ───────────
@@ -290,12 +584,40 @@ class UI {
         // экран выбора
         this.btnLevelsBack.addEventListener('click', () => this.showSplash());
 
+        // экран выбора: рейтинг и ввод имени
+        this.btnRating.addEventListener('click', () => this.showRatingModal());
+        this.btnPlayerName.addEventListener('click', () => this.openNameModal());
+
+        this.btnRatingClose.addEventListener('click', () => this.hideRatingModal());
+
+        this.btnNameNext.addEventListener('click', () => this.openResetConfirmModal());
+        this.btnNameCancel.addEventListener('click', () => this.hideNameModal());
+        this.playerNameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') this.openResetConfirmModal();
+        });
+
+        this.btnRatingStart.addEventListener('click', () => {
+            const name = this._pendingRatingName || this.playerNameInput.value;
+            this.startRatingMode(name);
+        });
+        this.btnResetCancel.addEventListener('click', () => {
+            this.hideResetConfirmModal();
+        });
+
         // панель игры
         this.btnGo.addEventListener('click', () => this.game.start());
-        this.btnRestart.addEventListener('click', () => this.loadLevel(this.levelIndex));
-        this.btnLevels.addEventListener('click', () => this.showLevels());
+        this.btnRestart.addEventListener('click', () => {
+            this.restartLevelKeepingArrows();
+        });
+        this.btnLevels.addEventListener('click', () => {
+            if (this.ratingMode) return;
+            this.showLevels();
+        });
         // красная кнопка: начать всё с самого начала
-        this.btnRestartAll.addEventListener('click', () => this.showSplash());
+        this.btnRestartAll.addEventListener('click', () => {
+            if (this.ratingMode) return;
+            this.showSplash();
+        });
 
         for (const btn of this.arrowBtns) {
             btn.addEventListener('click', () => {
@@ -316,17 +638,22 @@ class UI {
 
         // модалка победы
         this.btnNext.addEventListener('click', () => {
+            const resumeRating = this.ratingMode;
             const next = this.levelIndex + 1;
             if (next < this.levels.length) this.loadLevel(next);
             else this.showLevels();
+            if (resumeRating && this.ratingMode) this._resumeRatingTimer();
         });
 
-        this.btnCancelWin.addEventListener('click', () => this.hideWinModal());
+        this.btnCancelWin.addEventListener('click', () => {
+            if (this.ratingMode) return;
+            this.hideWinModal();
+        });
 
         // модалка проигрыша
         this.btnRestartLose.addEventListener('click', () => {
             this.hideLoseModal();
-            this.loadLevel(this.levelIndex);
+            this.restartLevelKeepingArrows();
         });
 
         this.btnCancelLose.addEventListener('click', () => this.hideLoseModal());

@@ -12,7 +12,7 @@
 
     <!-- ЭКРАН 0: Картинка-заставка -->
     <div id="splash-image-overlay" class="splash-image-overlay">
-        <img src="images/splash.jpg" alt="Заставка" class="splash-image">
+        <img src="images/splash2.png" alt="Заставка" class="splash-image">
     </div>
 
     <!-- ЭКРАН 1: Заставка (стиль вводной модалки оригинала) -->
@@ -29,7 +29,11 @@
     <!-- ЭКРАН 2: Выбор уровня (стиль модалки completed-levels) -->
     <div id="screen-levels" class="screen hidden">
         <div class="game-modal-card">
-            <h1 class="game-modal-title">Выбрать уровень</h1>
+            <div class="levels-header">
+                <button id="btn-rating" class="design-btn design-btn-blue">Рейтинг</button>
+                <h1 class="game-modal-title">Выбрать уровень</h1>
+                <button id="btn-player-name" class="design-btn design-btn-green">Ввести имя</button>
+            </div>
             <div id="levels-list" class="levels-list"></div>
             <button id="btn-levels-back" class="design-btn design-btn-green-solid">Закрыть</button>
         </div>
@@ -59,12 +63,11 @@
                     <img src="images/key.svg" alt="" class="info-icon">
                     <span>Ключи у коровы: <b id="keys-count">0</b></span>
                 </div>
-                <div class="info-chip">
-                    <img src="images/arrow_blue_right.svg" alt="" class="info-icon">
-                    <span>Осталось стрелок: <b id="arrows-left">0</b></span>
+                <div class="info-chip" id="level-name-chip">
+                    <span id="level-name">—</span>
                 </div>
-                <div class="info-chip">
-                    <span>Уровень <b id="level-num">1</b></span>
+                <div class="info-chip hidden" id="rating-timer-chip">
+                    <span>Время: <b id="rating-timer">00:00</b></span>
                 </div>
             </div>
 
@@ -92,6 +95,59 @@
         </div>
     </div>
 
+    <!-- Модалка рейтинга -->
+    <div id="rating-modal" class="game-modal hidden">
+        <div class="game-modal-card">
+            <h2 class="game-modal-title">Рейтинг</h2>
+            <p class="rating-note">
+                Учитываются только уровни колонны «Новые уровни» (левая колонна).
+                Время — общее за прохождение всех новых уровней.
+            </p>
+            <p id="rating-message" class="rating-message hidden"></p>
+            <div class="rating-table-wrap">
+                <table id="rating-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Имя</th>
+                            <th>Время</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rating-table-body"></tbody>
+                </table>
+            </div>
+            <div class="modal-actions">
+                <button id="btn-rating-close" class="design-btn design-btn-gray">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка ввода имени -->
+    <div id="name-modal" class="game-modal hidden">
+        <div class="game-modal-card">
+            <h2 class="game-modal-title">Введите имя</h2>
+            <input id="player-name-input" class="name-input" type="text" maxlength="20" placeholder="Ваше имя"
+                autocomplete="off">
+            <div class="modal-actions">
+                <button id="btn-name-next" class="design-btn design-btn-green">Далее</button>
+                <button id="btn-name-cancel" class="design-btn design-btn-gray">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Подтверждение сброса прогресса -->
+    <div id="reset-confirm-modal" class="game-modal hidden">
+        <div class="game-modal-card">
+            <h2 class="game-modal-title">Сброс прогресса</h2>
+            <p id="reset-confirm-text" class="rating-note">
+                Все уровни будут сброшены, и вы начнёте прохождение с уровня 1. Продолжить?
+            </p>
+            <div class="modal-actions">
+                <button id="btn-rating-start" class="design-btn design-btn-red">Начать</button>
+                <button id="btn-reset-cancel" class="design-btn design-btn-gray">Отмена</button>
+            </div>
+        </div>
+    </div>
     <!-- Модалка победы (стиль end-level-modal) -->
     <div id="win-modal" class="game-modal hidden">
         <div class="game-modal-card">
