@@ -6,13 +6,13 @@ class Game {
         this.rows = level.rows;
 
         const dpr = window.devicePixelRatio || 1;
-        const logicalW = this.cols * CONFIG.CELL;
-        const logicalH = this.rows * CONFIG.CELL;
+        this.logicalW = this.cols * CONFIG.CELL;
+        this.logicalH = this.rows * CONFIG.CELL;
 
-        canvas.width = logicalW * dpr;
-        canvas.height = logicalH * dpr;
-        // экранный размер канвасом не задаётся — рамка в index.html
-        // масштабирует его под дизайн-раскладку (aspect-ratio)
+        // временный размер до первого _layoutField();
+        // затем resize() подгонит буфер под реальный экранный размер рамки
+        canvas.width = this.logicalW * dpr;
+        canvas.height = this.logicalH * dpr;
 
         this.ctx = canvas.getContext('2d');
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -65,11 +65,37 @@ class Game {
         this.lost = false;
         this.loseReason = null;
         this.selectedDir = null;
-        this.timerId = null;
+
+        // анимация / плавное движение
+        this._rafId = null;
+        this._lastFrame = 0;
+        this._accumulator = 0;
+        this._alpha = 1;
+        this._animTracks = [];
+        this._ending = null;
 
         this._listeners = [];
         this._winListeners = [];
         this._loseListeners = [];
+
+        this.render();
+    }
+
+    resize(cssW, cssH) {
+        if (!cssW || !cssH) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const bw = Math.max(1, Math.round(cssW * dpr));
+        const bh = Math.max(1, Math.round(cssH * dpr));
+
+        if (this.canvas.width !== bw) this.canvas.width = bw;
+        if (this.canvas.height !== bh) this.canvas.height = bh;
+
+        // масштабируем логические координаты (40px на клетку)
+        // ровно в пиксели буфера — 1:1 с экраном
+        const sx = bw / this.logicalW;
+        const sy = bh / this.logicalH;
+        this.ctx.setTransform(sx, 0, 0, sy, 0, 0);
 
         this.render();
     }
@@ -99,6 +125,7 @@ class Game {
         for (const dir of Object.keys(DIRECTIONS)) sum += this.arrowsLeftFor(dir);
         return sum;
     }
+
     get cupsTotal() { return this.cups.length; }
     get cupsCollected() { return this.collected.size; }
     get cowKeys() {
@@ -210,26 +237,120 @@ class Game {
         if (this.running || this.won || this.lost) return;
         this.started = true;
         this.running = true;
+        this._ending = null;
+        this._accumulator = 0;
+        this._alpha = 1;
+        this._animTracks = [];
+        this._lastFrame = performance.now();
         for (const c of this.cows) c.blocked = false;
-        this.timerId = setInterval(() => this._step(), CONFIG.TICK_MS);
+
+        if (this._rafId) cancelAnimationFrame(this._rafId);
+        this._rafId = requestAnimationFrame((t) => this._loop(t));
         this._emit();
     }
 
     stop() {
-        if (this.timerId) { clearInterval(this.timerId); this.timerId = null; }
-        if (this.running) { this.running = false; this._emit(); }
+        this.running = false;
+        this._ending = null;
+        this._animTracks = [];
+        this._alpha = 1;
+        if (this._rafId) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
+        this.render();
+        this._emit();
+    }
+
+    _haltLogic() {
+        if (!this.running) return;
+        this.running = false;
+        this._emit();
     }
 
     _lose(reason) {
         if (this.lost || this.won) return;
         this.lost = true;
         this.loseReason = reason;
-        this.stop();
+        this._ending = 'lose';
+        this._haltLogic();
+    }
+
+    _captureMovables() {
+        const map = new Map();
+        const add = (e) => { if (e) map.set(e, { x: e.x, y: e.y }); };
+        for (const c of this.cows) add(c);
+        for (const w of this.dynamicWalls) add(w);
+        for (const n of this.negativeCows) add(n);
+        for (const h of this.hayBales) add(h);
+        return map;
+    }
+
+    _buildTracks(before, after) {
+        this._animTracks = [];
+        for (const [entity, from] of before) {
+            const to = after.get(entity);
+            if (!to) continue;
+            if (from.x !== to.x || from.y !== to.y) {
+                this._animTracks.push({
+                    entity,
+                    fromX: from.x,
+                    fromY: from.y,
+                    toX: to.x,
+                    toY: to.y,
+                });
+            }
+        }
+    }
+
+    _loop(now) {
+        const dt = Math.max(0, Math.min(100, now - this._lastFrame));
+        this._lastFrame = now;
+
+        if (this.running) {
+            this._accumulator += dt;
+            while (this._accumulator >= CONFIG.TICK_MS && this.running && !this._ending) {
+                this._accumulator -= CONFIG.TICK_MS;
+                this._step();
+            }
+            if (this._animTracks.length > 0) {
+                this._alpha = Math.min(1, this._accumulator / CONFIG.TICK_MS);
+            } else {
+                this._alpha = 1;
+            }
+        } else {
+            if (this._animTracks.length > 0 && this._alpha < 1) {
+                this._alpha = Math.min(1, this._alpha + dt / CONFIG.TICK_MS);
+            } else {
+                this._alpha = 1;
+            }
+        }
+
         this.render();
-        this._emitLose();
+
+        const animating = this._animTracks.length > 0 && this._alpha < 1;
+        if (this.running || animating) {
+            this._rafId = requestAnimationFrame((t) => this._loop(t));
+        } else {
+            this._rafId = null;
+            if (this._ending) {
+                const e = this._ending;
+                this._ending = null;
+                if (e === 'win') this._emitWin();
+                else if (e === 'lose') this._emitLose();
+            }
+        }
     }
 
     _step() {
+        if (this.lost || this.won) return;
+        const before = this._captureMovables();
+        this._stepLogic();
+        const after = this._captureMovables();
+        this._buildTracks(before, after);
+    }
+
+    _stepLogic() {
         if (this.lost || this.won) return;
 
         for (const w of this.dynamicWalls) w.move();
@@ -239,15 +360,13 @@ class Game {
         for (const cow of this.cows) this._stepCow(cow);
         if (this.lost || this.won) return;
 
-        this.render();
-
         // когда все коровы упёрлись — ход возвращается игроку
-        if (this.cows.every(c => c.blocked)) this.stop();
+        if (this.cows.every(c => c.blocked)) this._haltLogic();
 
         if (this.collected.size === this.cups.length) {
             this.won = true;
-            this.stop();
-            this._emitWin();
+            this._ending = 'win';
+            this._haltLogic();
         }
     }
 
@@ -264,10 +383,6 @@ class Game {
         if (arrow) {
             cow.dir = arrow.dir;
             cow.facing = arrow.dir;
-            if (arrow) {
-                cow.dir = arrow.dir;
-                cow.facing = arrow.dir;
-            }
         }
 
         // горка под коровой ведёт её в свою сторону
@@ -358,7 +473,7 @@ class Game {
             this._emit();
         }
 
-        //сбор кубка — только основной (серой) коровой, как в оригинале
+        // сбор кубка — только основной (серой) коровой, как в оригинале
         const cupIdx = this.cupIndexAt(nx, ny);
         if (cow === this.cow && cupIdx !== -1 && !this.isCupCollected(cupIdx)) {
             this.collected.add(cupIdx);
@@ -514,19 +629,39 @@ class Game {
         for (const s of this.slides) s.render(ctx, C);
 
         for (const p of this.pits) p.render(ctx, C);
+
+        // карта активных анимаций для плавного движения
+        const tracksMap = new Map();
+        if (this._animTracks && this._alpha < 1) {
+            for (const tr of this._animTracks) tracksMap.set(tr.entity, tr);
+        }
+        const drawMovable = (entity) => {
+            const tr = tracksMap.get(entity);
+            if (tr) {
+                const offX = (tr.fromX - tr.toX) * (1 - this._alpha) * C;
+                const offY = (tr.fromY - tr.toY) * (1 - this._alpha) * C;
+                ctx.save();
+                ctx.translate(offX, offY);
+                entity.render(ctx, C);
+                ctx.restore();
+            } else {
+                entity.render(ctx, C);
+            }
+        };
+
         this._assignDynamicWallSprites();
-        for (const w of this.dynamicWalls) w.render(ctx, C);
-        for (const n of this.negativeCows) n.render(ctx, C);
+        for (const w of this.dynamicWalls) drawMovable(w);
+        for (const n of this.negativeCows) drawMovable(n);
         for (const w of this.walls) w.render(ctx, C);
         for (const d of this.doors) d.render(ctx, C);
         for (const d of this.autoDoors) d.render(ctx, C);
         for (const p of this.pistons) p.render(ctx, C);
-        for (const h of this.hayBales) h.render(ctx, C);
+        for (const h of this.hayBales) drawMovable(h);
         for (const a of this.arrows) a.render(ctx, C);
         // деревья и кусты — поверх пола, но под коровами
         for (const b of this.bushes) b.render(ctx, C);
         for (const t of this.trees) t.render(ctx, C);
 
-        for (const c of this.cows) c.render(ctx, C);
+        for (const c of this.cows) drawMovable(c);
     }
 }

@@ -55,3 +55,28 @@ const ASSETS = {
     asset.img.src = asset.src;
   }
 })();
+
+// ===== Фоновая музыка (ost/ost.mp3) =====
+const MUSIC = (() => {
+  const audio = new Audio('ost/ost.mp3');
+  audio.loop = true;          // повторять после окончания
+  audio.preload = 'auto';
+  audio.volume = 0.5;         // громкость 0..1, при желании поменяй
+
+  const unlock = () => {
+    if (audio.paused) audio.play().catch(() => {});
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+    window.removeEventListener('touchstart', unlock);
+  };
+
+  // Пытаемся запустить сразу; если браузер заблокирует —
+  // стартуем по первому клику/нажатию клавиши/касанию
+  audio.play().catch(() => {
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    window.addEventListener('touchstart', unlock);
+  });
+
+  return audio;
+})();

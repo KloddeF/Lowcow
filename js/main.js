@@ -342,6 +342,7 @@ class UI {
 
         this.fieldFrame.style.width = w + 'px';
         this.fieldFrame.style.height = h + 'px';
+        this.game.resize(w, h);
     }
 
     // ─────────── экраны ───────────
